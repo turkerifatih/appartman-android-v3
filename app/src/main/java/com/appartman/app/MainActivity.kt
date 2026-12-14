@@ -1,6 +1,6 @@
 package com.appartman.app
 
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -16,7 +16,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.view.WindowCompat
 import org.json.JSONObject
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var backupManager: BackupManager
     private var pendingFolderCallback: String? = null
@@ -37,7 +37,7 @@ class MainActivity : Activity() {
     private val documentPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         val callback = fileChooserCallback
         fileChooserCallback = null
-        callback?.onReceiveValue(uris.map { it }.toTypedArray())
+        callback?.onReceiveValue(uris.toTypedArray())
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -120,7 +120,8 @@ class MainActivity : Activity() {
             })();
             </script>
         """.trimIndent()
-        val injected = Regex("(?i)<head[^>]*>").replaceFirst(source) { it.value + facade }
+        val headMatch = Regex("(?i)<head[^>]*>").find(source)
+        val injected = if (headMatch != null) source.replaceRange(headMatch.range, headMatch.value + facade) else facade + source
         webView.loadDataWithBaseURL("file:///android_asset/", injected, "text/html", "UTF-8", null)
     }
 
