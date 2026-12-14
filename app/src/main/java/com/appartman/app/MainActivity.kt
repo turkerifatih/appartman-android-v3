@@ -145,7 +145,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Belgeler'),
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Doküman'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
               };
               const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
@@ -189,7 +189,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Belgeler'),
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Doküman'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
               const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
@@ -201,7 +201,7 @@ class MainActivity : ComponentActivity() {
                   if(typeof window.requireAndroidFileAccess==='function' && !(await window.requireAndroidFileAccess())) return;
                   try{
                     const pdfName=String(fileName||'Hesap_Ozeti').replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
-                    const result=await window.AppartmanBackup.saveSvgPdfAndOpen(String(svg),pdfName,title||'Bağımsız Bölüm Hesap Özeti','Belgeler');
+                    const result=await window.AppartmanBackup.saveSvgPdfAndOpen(String(svg),pdfName,title||'Bağımsız Bölüm Hesap Özeti','Doküman');
                     if(!result || !result.saved) throw new Error('Hesap özeti PDF olarak kaydedilemedi.');
                     if(typeof window.appToast==='function') window.appToast(pdfName+' Belgeler klasörüne kaydedildi.');
                   }catch(e){if(typeof window.appAlert==='function')window.appAlert(e.message||'Hesap özeti PDF oluşturulamadı.');}
