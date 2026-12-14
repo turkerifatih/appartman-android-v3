@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
                 renderer.settings.domStorageEnabled = false
                 renderer.settings.loadsImagesAutomatically = true
                 renderer.setBackgroundColor(Color.WHITE)
-                val safeSvg = svg.replace(Regex("(?i)<script[\\\\s\\\\S]*?</script>"), "")
+                val safeSvg = svg.replace(Regex("(?i)<script[\\s\\S]*?</script>"), "")
                 require(safeSvg.contains("<svg", ignoreCase = true)) { "PDF içeriğinde SVG belgesi bulunamadı." }
                 val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;width:100%;}svg{display:block;width:100%;height:auto;}</style></head><body>$safeSvg</body></html>"""
 
@@ -258,7 +258,7 @@ class MainActivity : ComponentActivity() {
                                     val bytes = output.toByteArray()
                                     require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
 
-                                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+                                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
                                         .let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
                                     backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
                                     val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
