@@ -147,7 +147,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Doküman'),
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Döküm'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
               };
               const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
@@ -193,54 +193,19 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Doküman'),
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Döküm'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
               const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
               window.__APPartmanPdfExport=pdfExport;
               window.AppartmanNative={exitApp:()=>b.exitApp(),saveSvgPdfAndOpen:pdfExport};
-              if(typeof window.showUnitReportImage==='function'&&!window.__apv3SummaryPdfWrapped){
-                window.__apv3SummaryPdfWrapped=true;
-                window.showUnitReportImage=async function(svg,fileName,title){
-                  if(typeof window.requireAndroidFileAccess==='function' && !(await window.requireAndroidFileAccess())) return;
-                  try{
-                    const pdfName=String(fileName||'Hesap_Ozeti').replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
-                    const result=await window.AppartmanBackup.saveSvgPdfAndOpen(String(svg),pdfName,title||'Bağımsız Bölüm Hesap Özeti','Doküman');
-                    if(!result || !result.saved) throw new Error('Hesap özeti PDF olarak kaydedilemedi.');
-                    if(typeof window.appToast==='function') window.appToast(pdfName+' Belgeler klasörüne kaydedildi.');
-                  }catch(e){if(typeof window.appAlert==='function')window.appAlert(e.message||'Hesap özeti PDF oluşturulamadı.');}
-                };
-              }
-              if(typeof window.generateFileDocumentConfirmed==='function'&&!window.__apv3ExpensePdfWrapped){
-                window.__apv3ExpensePdfWrapped=true;
-                const originalExpenseDocument=window.generateFileDocumentConfirmed;
-                window.generateFileDocumentConfirmed=async function(id,isAuto,previewOnly){
-                  const result=await originalExpenseDocument.apply(this,arguments);
-                  try{
-                    const tx=allTx().find(y=>String(y.id)===String(id));
-                    if(!tx || tx.type!=='gider') return result;
-                    const real=S.tx.find(y=>String(y.id)===String(id)) || S.pays.find(y=>String(y.id)===String(id));
-                    if(!real) throw new Error('Gider işlem kaydı bulunamadı.');
-                    let dataUrl=real.receiptImageData;
-                    if(!dataUrl && typeof window.__APPartmanReadDocument==='function') dataUrl=await window.__APPartmanReadDocument(real,'receiptImageData');
-                    if(!dataUrl) throw new Error('Gider belgesi görseli arşivden okunamadı.');
-                    document.getElementById('receiptPreviewOverlay')?.remove();
-                    const no=real.receiptDocNo||real.docNo||('Gider_'+id);
-                    const pdfName=String(no).replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
-                    const saved=await window.AppartmanBackup.saveImagePdfAndOpen(dataUrl,pdfName,'Gider Belgesi · '+no,'Makbuzlar');
-                    if(!saved || !saved.saved) throw new Error('Gider belgesi PDF olarak Makbuzlar klasörüne kaydedilemedi.');
-                    if(typeof window.appToast==='function') window.appToast(pdfName+' Makbuzlar klasörüne kaydedildi.');
-                  }catch(e){if(typeof window.appAlert==='function')window.appAlert(e.message||'Gider belgesi PDF oluşturulamadı.');}
-                  return result;
-                };
-              }
               console.info('APPartman: Android köprüsü yüklendi; PDF=',typeof window.AppartmanBackup.saveSvgPdfAndOpen);
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
     }
 
-    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Belgeler") {
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Döküm") {
         runOnUiThread {
             val renderer = WebView(this)
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -307,22 +272,31 @@ class MainActivity : ComponentActivity() {
                                                         for (index in 0 until pageCount) {
                                                             val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
                                                             page.canvas.drawColor(Color.WHITE)
-                                                            val bitmap = android.graphics.Bitmap.createBitmap(renderWidthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888)
+                                                            val pageTop = index * pageContentHeight
+                                                            val sliceHeight = minOf(pageContentHeight, heightPx - pageTop).coerceAtLeast(1)
+                                                            val bitmap = android.graphics.Bitmap.createBitmap(renderWidthPx, sliceHeight, android.graphics.Bitmap.Config.ARGB_8888)
                                                             try {
                                                                 val bitmapCanvas = android.graphics.Canvas(bitmap)
                                                                 bitmapCanvas.drawColor(Color.WHITE)
+                                                                bitmapCanvas.save()
+                                                                bitmapCanvas.translate(0f, -pageTop.toFloat())
                                                                 renderer.draw(bitmapCanvas)
+                                                                bitmapCanvas.restore()
                                                                 var visibleInk = false
-                                                                for (y in intArrayOf(heightPx / 4, heightPx / 2, heightPx * 3 / 4)) {
-                                                                    for (x in intArrayOf(renderWidthPx / 4, renderWidthPx / 2, renderWidthPx * 3 / 4)) {
-                                                                        val c = bitmap.getPixel(x.coerceIn(0, renderWidthPx - 1), y.coerceIn(0, heightPx - 1))
-                                                                        if (android.graphics.Color.red(c) < 245 || android.graphics.Color.green(c) < 245 || android.graphics.Color.blue(c) < 245) visibleInk = true
+                                                                val step = 12
+                                                                loop@ for (y in 0 until sliceHeight step step) {
+                                                                    for (x in 0 until renderWidthPx step step) {
+                                                                        val c = bitmap.getPixel(x, y)
+                                                                        if (android.graphics.Color.red(c) < 245 || android.graphics.Color.green(c) < 245 || android.graphics.Color.blue(c) < 245) {
+                                                                            visibleInk = true
+                                                                            break@loop
+                                                                        }
                                                                     }
                                                                 }
                                                                 require(visibleInk) { "PDF çizimi boş görünüyor; belge kaydedilmedi." }
                                                                 page.canvas.save()
                                                                 page.canvas.scale(scale, scale)
-                                                                page.canvas.drawBitmap(bitmap, 0f, -(index * pageContentHeight).toFloat(), null)
+                                                                page.canvas.drawBitmap(bitmap, 0f, 0f, null)
                                                                 page.canvas.restore()
                                                             } finally { bitmap.recycle() }
                                                             pdf.finishPage(page)
