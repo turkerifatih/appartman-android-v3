@@ -205,7 +205,11 @@ class MainActivity : ComponentActivity() {
             var timeout: Runnable? = null
             val renderWidthPx = 794
             renderer.apply {
-                alpha = 0.01f
+                // PDF çiziminde View alpha değeri çıktıya da uygulanır.
+                // 0.01f kullanılması PDF içeriğini neredeyse tamamen şeffaf yapıyordu.
+                alpha = 1f
+                translationX = -renderWidthPx.toFloat() - 20f
+                setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                 isClickable = false
                 isFocusable = false
                 importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
