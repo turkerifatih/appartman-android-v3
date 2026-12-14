@@ -227,6 +227,9 @@ class MainActivity : ComponentActivity() {
                 settings.allowFileAccess = true
             }
             rootLayout.addView(renderer, FrameLayout.LayoutParams(renderWidthPx, FrameLayout.LayoutParams.WRAP_CONTENT))
+            // Render WebView must remain outside the visible app viewport.
+            // Direct View.draw(bitmapCanvas) still renders content; translation only affects on-screen placement.
+            renderer.translationX = -renderWidthPx.toFloat() - 32f
 
             fun finish(value: String = "null", error: String? = null) {
                 if (completed) return
