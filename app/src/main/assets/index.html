@@ -5416,7 +5416,7 @@ function runLateFeePhase3TestSuite(){
   const u=S.units[0],d={id:'D3',sourceId:'D3',unitId:u.id,m:'2026-01',acc:'Aidat',amount:100};
   borcRecords=()=>[d];apFeeRows=()=>[];
    assert('Gerçek terkin event fonksiyonu para hareketi üretmeden kayıt açar',()=>{const key=apFeeCardKey(d.sourceId,u.id,d.m,'Genel Gider');S.lateFeeCards=[{id:'F-W',key,sourceId:d.sourceId,unitId:u.id,acc:'Genel Gider',month:d.m,status:'active',dailyRows:[{date:'2026-02-01',principal:100,rate:3,amount:5}]}];const row={key,sourceId:d.sourceId,unitId:u.id,acc:'Genel Gider',m:d.m,parentId:'D3-T-U3-2026-01',remaining:5};const before=S.pays.length;const ev=apFeeRecordEvent(u,row,'waiver',5,td(),{reason:'Yönetim kararı'});eq(ev.type,'waiver');eq(S.pays.length,before);eq(S.lateFeeEvents.includes(ev),true);return 'Gerçek apFeeRecordEvent terkin kaydı oluşturdu; tahsilat hareketi oluşmadı.';});
-   assert('Terkin gerekçesi boş bırakılamaz',()=>{const fn=openLateFeeSelectedTerkin.toString();eq(fn.includes('reason.trim()'),true,'Terkin fonksiyonunda gerekçe doğrulaması bulunamadı.');return 'Gerçek terkin fonksiyonunda boş gerekçe kontrolü bulundu.';});
+   assert('Terkin gerekçesi boş bırakılamaz',()=>{eq(apLateFeeReasonValid(''),false,'Boş gerekçe kabul edildi.');eq(apLateFeeReasonValid('   \\t  '),false,'Yalnızca boşluk içeren gerekçe kabul edildi.');eq(apLateFeeReasonValid('Yönetim kararı'),true,'Geçerli gerekçe reddedildi.');return 'Gerçek gerekçe doğrulama fonksiyonu boş ve boşluk girdilerini reddetti; geçerli gerekçeyi kabul etti.';});
    assert('Gerçek arşiv görünümü terkin kaydını gösterir',()=>{const archived=vLateFeeArchive();eq(archived.includes('Terkin'),true,'Arşiv görünümünde terkin kaydı bulunamadı.');return 'vLateFeeArchive gerçek görünümü terkin kaydını içeriyor.';});
   assert('Arşiv ekranları salt okunur kart üretir',()=>{const feeArchive=vLateFeeArchive(),debtArchive=vBorcHistory();eq(/onclick=".*(edit|delete|cancel|Terkin)/i.test(feeArchive+debtArchive),false);return 'Borç ve tazminat arşiv kartlarında işlem düğmesi/olayı bulunmadı.';});
   assert('Tahsilatın 5 saniyelik hızlı geri al seçeneği korunur',()=>{const sources=[['Anapara',commitPayment],['Seçerek tazminat',apPaySelectedFees],['Tutar girerek tahsilat',payConfirmAmount]].map(([name,fn])=>{const original=fn&&fn.__apOriginal?fn.__apOriginal:fn;return{name,source:typeof original==='function'?original.toString():''}});const checks=sources.map((x,i)=>({name:x.name,ok:!!x.source&&x.source.includes('appToast(')&&x.source.includes("'Geri al'")&&(i===0?x.source.includes(',5000);'):x.source.includes('},5000);'))}));const failed=checks.filter(x=>!x.ok);eq(failed.length,0,'5 saniyelik Geri Al kontrolü başarısız: '+failed.map(x=>x.name).join(', '));return 'Üç tahsilat yolunun özgün fonksiyonlarında Geri al callback’i ve 5.000 ms zaman aşımı doğrulandı.';});
@@ -6010,6 +6010,7 @@ function payConfirmAmount(){
 
 
 function lateFeeAccountTotal(unit,acc){return r2(sum(apFeeRows(unit).filter(x=>x.acc===acc).map(x=>x.remaining)));}
+function apLateFeeReasonValid(value){return String(value??'').trim().length>0;}
 function openLateFeeSelectedTerkin(){
  const selected=Array.isArray(lateFeeSelected)?lateFeeSelected.slice():[];
  if(!selected.length){appAlert('Terkin için en az bir açık tazminat kartı seçin.');return;}
@@ -6027,7 +6028,7 @@ function openLateFeeSelectedTerkin(){
  const link=document.getElementById('feeDecisionLink'),wrap=document.getElementById('feeDecisionWrap');
  link.addEventListener('change',()=>{wrap.style.display=link.checked?'':'none'});
  document.getElementById('feeTerkinSave').onclick=()=>{
-  const reason=document.getElementById('feeTerkinReason').value.trim();if(!reason){appAlert('Terkin gerekçesi zorunludur.');return;}
+  const reasonInput=document.getElementById('feeTerkinReason').value;if(!apLateFeeReasonValid(reasonInput)){appAlert('Terkin gerekçesi zorunludur.');return;}const reason=String(reasonInput).trim();
   let decision=null;if(link.checked){const id=document.getElementById('feeDecisionId').value;decision=decisions.find(d=>String(d.id)===String(id));if(!decision){appAlert('Karar bağlantısı seçildi. Lütfen karar kaydını seçin.');return;}}
   openAppConfirm('Terkin işlemini onaylayın',`${rows.length} tazminat kartı · ${TL(total)}\nGerekçe: ${reason}`,()=>{
    const events=[];
