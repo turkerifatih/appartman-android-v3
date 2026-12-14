@@ -1,0 +1,20 @@
+# Gradle
+.gradle/
+**/build/
+
+# Android Studio / local machine
+local.properties
+.idea/
+*.iml
+.DS_Store
+
+# Signing keys and credentials (NEVER commit these)
+*.jks
+*.keystore
+keystore.properties
+key.properties
+secrets.properties
+
+# Generated APK/AAB outputs
+*.apk
+*.aab
