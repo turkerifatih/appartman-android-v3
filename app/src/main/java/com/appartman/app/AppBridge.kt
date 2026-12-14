@@ -23,13 +23,17 @@ class AppBridge(private val activity: Activity, private val storage: BackupManag
     @JavascriptInterface fun listBackups(id: String) = run(id) { JSONArray(storage.listPublicFiles("Yedekler", ".json")) }
     @JavascriptInterface fun readBackup(id: String, name: String) = run(id) { storage.readPublicFile("Yedekler", name) ?: storage.readPrivateBackup(name) ?: error("Yedek bulunamadı.") }
     @JavascriptInterface fun saveReceipt(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Makbuzlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
-    @JavascriptInterface fun saveDocument(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Doküman", name, mime(dataUrl), decode(dataUrl)); "OK" }
+    @JavascriptInterface fun saveDocument(id: String, dataUrl: String, name: String) = run(id) {
+        val folder = if (name.startsWith("APT-GDR-", ignoreCase = true)) "Belgeler" else "Döküm"
+        storage.writePublicFile(folder, name, mime(dataUrl), decode(dataUrl))
+        "OK"
+    }
     @JavascriptInterface fun saveDecisionDocument(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Kararlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
     @JavascriptInterface fun openSavedDocument(id: String, folderName: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.findPublicFile(folderName,name) ?: error("$folderName klasöründe $name bulunamadı."); activity.runOnUiThread { storage.openFile(uri,contentType,title) }; true }
     @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), mime(dataUrl)); activity.runOnUiThread { storage.shareFile(uri, title) }; true }
     @JavascriptInterface fun openDocumentAndView(id: String, dataUrl: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), contentType); activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true }
     @JavascriptInterface fun copyText(id: String, text: String) = run(id) { val cm=activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true }
-    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String, folderName: String) { (activity as? MainActivity)?.createPdfFromSvg(id, svg, name, title, folderName.ifBlank { "Doküman" }) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
+    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String, folderName: String) { (activity as? MainActivity)?.createPdfFromSvg(id, svg, name, title, folderName.ifBlank { "Döküm" }) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
     @JavascriptInterface fun saveImagePdfAndOpen(id: String, dataUrl: String, name: String, title: String, folderName: String) { (activity as? MainActivity)?.createPdfFromImage(id, dataUrl, name, title, folderName.ifBlank { "Makbuzlar" }) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
     @JavascriptInterface fun exitApp() { activity.runOnUiThread { exit() } }
     private fun run(id: String, action: () -> Any?) { try { resolve(id, action()) } catch (e: Exception) { resolve(id, error = e.message ?: "Android dosya işlemi başarısız.") } }
