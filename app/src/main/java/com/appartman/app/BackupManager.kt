@@ -28,7 +28,43 @@ class BackupManager(private val context: Context) {
     }
     fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
     fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
-    fun writePublicFile(folderName: String, name: String, mime: String, bytes: ByteArray): Uri { val dir=folder(folderName); val n=safe(name); dir.findFile(n)?.delete(); val f=dir.createFile(mime,n) ?: error("Dosya oluşturulamadı: $n"); context.contentResolver.openOutputStream(f.uri,"w")?.use { it.write(bytes) } ?: error("Dosya yazma akışı açılamadı."); return f.uri }
+    fun writePublicFile(folderName: String, name: String, mime: String, bytes: ByteArray): Uri =
+        writePublicFile(folderName, name, mime) { output -> output.write(bytes) }
+
+    /** Write to a sibling temp file; replace the old file only after a successful flush. */
+    fun writePublicFile(folderName: String, name: String, mime: String, writer: (java.io.OutputStream) -> Unit): Uri {
+        val dir = folder(folderName)
+        val targetName = safe(name)
+        val token = java.util.UUID.randomUUID().toString().replace("-", "")
+        val tempName = safe(".$targetName.tmp-$token")
+        val backupName = safe(".$targetName.bak-$token")
+        val temp = dir.createFile(mime, tempName) ?: error("Geçici dosya oluşturulamadı: $targetName")
+        var previous: DocumentFile? = null
+        var previousMoved = false
+        try {
+            val stream = context.contentResolver.openOutputStream(temp.uri, "w")
+                ?: error("Dosya yazma akışı açılamadı: $targetName")
+            stream.use { output -> writer(output); output.flush() }
+            require(temp.length() > 0L) { "Yeni dosya boş yazıldı: $targetName" }
+
+            previous = dir.findFile(targetName)?.takeIf { it.isFile }
+            if (previous != null) {
+                check(previous!!.renameTo(backupName)) { "Eski dosya güvenli biçimde yedeklenemedi: $targetName" }
+                previousMoved = true
+            }
+            check(temp.renameTo(targetName)) { "Yeni dosya adına geçirilemedi: $targetName" }
+            val finalFile = dir.findFile(targetName)?.takeIf { it.isFile }
+                ?: error("Kaydedilen dosya doğrulanamadı: $targetName")
+            if (previousMoved) previous?.delete()
+            return finalFile.uri
+        } catch (error: Exception) {
+            try { temp.delete() } catch (_: Exception) {}
+            if (previousMoved && dir.findFile(targetName) == null) {
+                try { previous?.renameTo(targetName) } catch (_: Exception) {}
+            }
+            throw error
+        }
+    }
     fun readPublicFile(folderName: String, name: String): String? { val f=folder(folderName).findFile(safe(name)) ?: return null; return context.contentResolver.openInputStream(f.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
     fun findPublicFile(folderName: String, name: String): Uri? = folder(folderName).findFile(safe(name))?.takeIf { it.isFile }?.uri
     fun listPublicFiles(folderName: String, suffix: String): List<Map<String, Any>> = folder(folderName).listFiles().filter { it.isFile && it.name?.endsWith(suffix,true)==true }.mapNotNull { file -> file.name?.let { mapOf("name" to it, "modified" to (file.lastModified() / 1000L)) } }.sortedByDescending { it["modified"] as Long }
