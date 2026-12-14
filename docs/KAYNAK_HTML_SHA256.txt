@@ -1,0 +1,5 @@
+Source: APPartman-2.4.4-TEST.html
+Copied to: app/src/main/assets/index.html
+SHA-256: edf89793dc1ffae5d47da7923709ca145b7fe75ab206ae39cea8ea9eb4e416c9
+Bytes: 1166129
+Byte-for-byte copy; not edited.

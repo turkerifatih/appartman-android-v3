@@ -1,0 +1,143 @@
+package com.appartman.app
+
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.webkit.ConsoleMessage
+import android.webkit.ValueCallback
+import android.webkit.WebChromeClient
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.view.WindowCompat
+import org.json.JSONObject
+
+class MainActivity : Activity() {
+    private lateinit var webView: WebView
+    private lateinit var backupManager: BackupManager
+    private var pendingFolderCallback: String? = null
+    private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
+
+    private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        val callback = pendingFolderCallback
+        pendingFolderCallback = null
+        if (uri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                backupManager.setTreeUri(uri)
+                callback?.let { resolveJsPromise(it, "true", null) }
+            } catch (e: Exception) { callback?.let { resolveJsPromise(it, null, e.message ?: "Klasör izni kaydedilemedi.") } }
+        } else callback?.let { resolveJsPromise(it, null, "Klasör seçimi iptal edildi.") }
+    }
+
+    private val documentPicker = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        val callback = fileChooserCallback
+        fileChooserCallback = null
+        callback?.onReceiveValue(uris.map { it }.toTypedArray())
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, true)
+        backupManager = BackupManager(this)
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.allowFileAccess = true
+            settings.allowContentAccess = true
+            settings.allowFileAccessFromFileURLs = false
+            settings.allowUniversalAccessFromFileURLs = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.javaScriptCanOpenWindowsAutomatically = false
+            settings.setSupportMultipleWindows(false)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = WebView.OVER_SCROLL_NEVER
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                    val scheme = request?.url?.scheme ?: return false
+                    return scheme !in setOf("file", "content", "about", "data")
+                }
+            }
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(message: ConsoleMessage): Boolean {
+                    android.util.Log.d("APPartmanWeb", "${message.message()} (${message.sourceId()}:${message.lineNumber()})")
+                    return true
+                }
+                override fun onShowFileChooser(view: WebView?, callback: ValueCallback<Array<Uri>>?, params: FileChooserParams?): Boolean {
+                    fileChooserCallback?.onReceiveValue(null)
+                    fileChooserCallback = callback
+                    return try { documentPicker.launch(arrayOf("*/*")); true }
+                    catch (_: Exception) { fileChooserCallback = null; callback?.onReceiveValue(null); false }
+                }
+            }
+        }
+        val bridge = AppBridge(this, backupManager, { id -> pendingFolderCallback = id; folderPicker.launch(null) }, { finish() })
+        webView.addJavascriptInterface(bridge, "AppartmanBridge")
+        setContentView(webView)
+        loadAppHtmlWithNativeFacade()
+
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                webView.evaluateJavascript("(function(){try{return window.__appBack?window.__appBack():'0'}catch(e){return '0'}})();") { result ->
+                    if (result != "\"1\"" && result != "1") finish()
+                }
+            }
+        })
+    }
+
+    private fun loadAppHtmlWithNativeFacade() {
+        val source = assets.open("index.html").bufferedReader(Charsets.UTF_8).use { it.readText() }
+        val facade = """
+            <script>
+            (function(){
+              const b=window.AppartmanBridge; if(!b)return;
+              let seq=0; const pending={};
+              const call=(method,...args)=>new Promise((resolve,reject)=>{
+                const id='apv3_'+(++seq); pending[id]={resolve,reject};
+                try{b[method](id,...args)}catch(e){delete pending[id];reject(e)}
+              });
+              window.__APPartmanNativeResolve=(id,value,error)=>{const p=pending[id];if(!p)return;delete pending[id];error?p.reject(new Error(error)):p.resolve(value)};
+              window.AppartmanBackup={
+                isAndroid:true,
+                hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
+                chooseBackupFolder:()=>call('chooseBackupFolder'),
+                saveBackup:(j,n)=>call('saveBackup',j,n),
+                publishBackup:(j,n)=>call('publishBackup',j,n),
+                listBackups:()=>call('listBackups'),
+                readBackup:n=>call('readBackup',n),
+                saveReceipt:(d,n)=>call('saveReceipt',d,n),
+                shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
+                openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
+                copyText:t=>call('copyText',t),
+                saveSvgPdfAndOpen:(s,n,t)=>call('saveSvgPdfAndOpen',s,n,t)
+              };
+              window.AppartmanNative={exitApp:()=>b.exitApp()};
+            })();
+            </script>
+        """.trimIndent()
+        val injected = Regex("(?i)<head[^>]*>").replaceFirst(source) { it.value + facade }
+        webView.loadDataWithBaseURL("file:///android_asset/", injected, "text/html", "UTF-8", null)
+    }
+
+    internal fun windowResolve(idJs: String, valueJs: String, errorJs: String) {
+        if (!::webView.isInitialized) return
+        webView.evaluateJavascript("window.__APPartmanNativeResolve&&window.__APPartmanNativeResolve($idJs,$valueJs,$errorJs);", null)
+    }
+
+    private fun resolveJsPromise(id: String, value: String?, error: String?) {
+        val safeId = JSONObject.quote(id)
+        val safeValue = value ?: "null"
+        val safeError = error?.let(JSONObject::quote) ?: "null"
+        webView.post { windowResolve(safeId, safeValue, safeError) }
+    }
+
+    override fun onDestroy() {
+        if (::webView.isInitialized) { webView.removeJavascriptInterface("AppartmanBridge"); webView.destroy() }
+        super.onDestroy()
+    }
+}

@@ -1,0 +1,29 @@
+package com.appartman.app
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
+import java.io.File
+
+class BackupManager(private val context: Context) {
+    private val prefs = context.getSharedPreferences("appartman_v3", Context.MODE_PRIVATE)
+    private val privateDir = File(context.filesDir, "recovery-backups").apply { mkdirs() }
+    private val shareDir = File(context.cacheDir, "shared").apply { mkdirs() }
+    fun setTreeUri(uri: Uri) { prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply() }
+    fun hasTreeUri(): Boolean = treeUri() != null
+    private fun treeUri(): Uri? = prefs.getString(KEY_TREE_URI, null)?.let(Uri::parse)
+    private fun root(): DocumentFile { val uri=treeUri() ?: error("Önce APPartman klasörünü seçerek erişim izni verin."); return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.") }
+    private fun folder(name: String): DocumentFile = root().findFile(name)?.takeIf { it.isDirectory } ?: root().createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
+    fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
+    fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
+    fun writePublicFile(folderName: String, name: String, mime: String, bytes: ByteArray) { val dir=folder(folderName); val n=safe(name); dir.findFile(n)?.delete(); val f=dir.createFile(mime,n) ?: error("Dosya oluşturulamadı: $n"); context.contentResolver.openOutputStream(f.uri,"w")?.use { it.write(bytes) } ?: error("Dosya yazma akışı açılamadı.") }
+    fun readPublicFile(folderName: String, name: String): String? { val f=folder(folderName).findFile(safe(name)) ?: return null; return context.contentResolver.openInputStream(f.uri)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } }
+    fun listPublicFiles(folderName: String, suffix: String): List<String> = folder(folderName).listFiles().filter { it.isFile && it.name?.endsWith(suffix,true)==true }.mapNotNull { it.name }.sortedDescending()
+    fun writeShareCache(name: String, bytes: ByteArray, mime: String): Uri { val f=File(shareDir,safe(name)); f.writeBytes(bytes); return FileProvider.getUriForFile(context,"${context.packageName}.files",f) }
+    fun shareFile(uri: Uri, title: String) { val intent=Intent(Intent.ACTION_SEND).apply { type=context.contentResolver.getType(uri) ?: "*/*"; putExtra(Intent.EXTRA_STREAM,uri); putExtra(Intent.EXTRA_TITLE,title); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK) }; context.startActivity(Intent.createChooser(intent,"APPartman ile paylaş").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    fun openFile(uri: Uri, mime: String, title: String) { val intent=Intent(Intent.ACTION_VIEW).apply { setDataAndType(uri,mime); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK) }; try { context.startActivity(intent) } catch (_: Exception) { shareFile(uri,title) } }
+    private fun safe(value: String): String { val n=value.substringAfterLast('/').substringAfterLast('\\').replace(Regex("[^A-Za-z0-9._-]"),"_").take(120); require(n.isNotBlank() && n!="." && n!="..") { "Geçersiz dosya adı." }; return n }
+    companion object { private const val KEY_TREE_URI="backup_tree_uri" }
+}
