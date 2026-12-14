@@ -2776,12 +2776,13 @@ async function showUnitReportPdf(svg,fileName,title){
  const wait=document.createElement('div');wait.id='unitReportPdfBuildLoader';wait.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(3,9,22,.78);display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center';wait.innerHTML='<div style="background:#1d2b40;border:1px solid #536783;border-radius:18px;padding:22px;max-width:300px;width:100%"><div style="width:34px;height:34px;border:4px solid #71839e;border-top-color:#d8b3ed;border-radius:50%;margin:0 auto 13px;animation:receiptSpin .8s linear infinite"></div><b>PDF hazırlanıyor</b><div style="font-size:13px;opacity:.8;margin-top:7px">Belge yerel PDF olarak kaydediliyor ve açılıyor…</div></div>';document.body.appendChild(wait);
  try{
   const pdfName=String(fileName||'APPartman_Belge').replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
-  if(window.AppartmanBackup?.saveSvgPdfAndOpen){
-   const result=await window.AppartmanBackup.saveSvgPdfAndOpen(String(svg),pdfName,title);
-   if(result?.opened===false)appAlert(`${pdfName} APPartman klasörüne kaydedildi. Ancak cihazda PDF açabilecek bir uygulama bulunamadı.`);
-   else appToast(`${pdfName} APPartman klasörüne kaydedildi.`);
+  const exportPdf=window.AppartmanBackup?.saveSvgPdfAndOpen||window.AppartmanNative?.saveSvgPdfAndOpen||window.__APPartmanPdfExport;
+  if(typeof exportPdf==='function'){
+   const result=await exportPdf(String(svg),pdfName,title);
+   if(result?.opened===false)appAlert(pdfName+' APPartman klasörüne kaydedildi. Ancak cihazda PDF açabilecek bir uygulama bulunamadı.');
+   else appToast(pdfName+' APPartman klasörüne kaydedildi.');
   }else{
-   throw new Error('Android doğrudan PDF üretimi kullanılamıyor.');
+   throw new Error('Android PDF köprüsü APK içinde bulunamadı. Uygulamayı güncelleyip tekrar deneyin.');
   }
  }catch(e){appAlert(e.message||'PDF hazırlanamadı.');}
  finally{wait.remove();}
