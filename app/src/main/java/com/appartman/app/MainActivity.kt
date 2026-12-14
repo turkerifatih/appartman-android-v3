@@ -8,6 +8,7 @@ import android.os.Bundle
 import android.graphics.Color
 import android.graphics.pdf.PdfDocument
 import android.view.View
+import android.widget.FrameLayout
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -21,6 +22,7 @@ import org.json.JSONObject
 
 class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
+    private lateinit var rootLayout: FrameLayout
     private lateinit var backupManager: BackupManager
     private var pendingFolderCallback: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
@@ -101,7 +103,12 @@ class MainActivity : ComponentActivity() {
         }
         val bridge = AppBridge(this, backupManager, { id -> pendingFolderCallback = id; folderPicker.launch(null) }, { finish() })
         webView.addJavascriptInterface(bridge, "AppartmanBridge")
-        setContentView(webView)
+        rootLayout = FrameLayout(this).apply {
+            clipChildren = false
+            clipToPadding = false
+            addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+        }
+        setContentView(rootLayout)
         loadAppHtmlWithNativeFacade()
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -196,108 +203,97 @@ class MainActivity : ComponentActivity() {
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
             var completed = false
             var timeout: Runnable? = null
+            val renderWidthPx = 794
+            renderer.apply {
+                alpha = 0.01f
+                isClickable = false
+                isFocusable = false
+                importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+                setBackgroundColor(Color.WHITE)
+                settings.javaScriptEnabled = true
+                settings.domStorageEnabled = false
+                settings.loadsImagesAutomatically = true
+                settings.allowFileAccess = true
+            }
+            rootLayout.addView(renderer, FrameLayout.LayoutParams(renderWidthPx, 1))
 
             fun finish(value: String = "null", error: String? = null) {
                 if (completed) return
                 completed = true
                 timeout?.let(mainHandler::removeCallbacks)
-                try { renderer.stopLoading(); renderer.destroy() } catch (_: Exception) {}
+                try { renderer.stopLoading(); rootLayout.removeView(renderer); renderer.destroy() } catch (_: Exception) {}
                 windowResolve(JSONObject.quote(id), value, error?.let(JSONObject::quote) ?: "null")
             }
-
-            timeout = Runnable {
-                finish(error = "PDF sayfası 20 saniye içinde hazırlanamadı. Lütfen tekrar deneyin.")
-            }
-            mainHandler.postDelayed(timeout!!, 20_000L)
+            timeout = Runnable { finish(error = "PDF sayfası 25 saniye içinde hazırlanamadı. Lütfen tekrar deneyin.") }
+            mainHandler.postDelayed(timeout!!, 25_000L)
 
             try {
-                renderer.settings.javaScriptEnabled = false
-                renderer.settings.domStorageEnabled = false
-                renderer.settings.loadsImagesAutomatically = true
-                renderer.setBackgroundColor(Color.WHITE)
                 val safeSvg = svg.replace(Regex("(?i)<script[\\s\\S]*?</script>"), "")
                 require(safeSvg.contains("<svg", ignoreCase = true)) { "PDF içeriğinde SVG belgesi bulunamadı." }
                 val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;width:100%;}svg{display:block;width:100%;height:auto;}</style></head><body>$safeSvg</body></html>"""
-
                 renderer.webViewClient = object : WebViewClient() {
                     override fun onPageFinished(view: WebView?, url: String?) {
                         super.onPageFinished(view, url)
-                        renderer.post {
-                            if (completed) return@post
-                            try {
-                                val widthPx = 794
-                                renderer.measure(
-                                    View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
-                                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
-                                )
-                                val measuredHeight = renderer.contentHeight
-                                    .coerceAtLeast(renderer.measuredHeight)
-                                    .coerceAtLeast(100)
-                                val heightPx = (measuredHeight * renderer.scale).toInt().coerceAtLeast(100)
-                                renderer.layout(0, 0, widthPx, heightPx)
-
-                                val pdf = PdfDocument()
-                                try {
-                                    val pageWidth = 595
-                                    val pageHeight = 842
-                                    val scale = pageWidth.toFloat() / widthPx.toFloat()
-                                    val pageContentHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
-                                    val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceIn(1, 100)
-                                    for (index in 0 until pageCount) {
-                                        val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
-                                        page.canvas.drawColor(Color.WHITE)
-                                        page.canvas.save()
-                                        page.canvas.scale(scale, scale)
-                                        page.canvas.translate(0f, -(index * pageContentHeight).toFloat())
-                                        renderer.draw(page.canvas)
-                                        page.canvas.restore()
-                                        pdf.finishPage(page)
-                                    }
-                                    val output = java.io.ByteArrayOutputStream()
-                                    pdf.writeTo(output)
-                                    val bytes = output.toByteArray()
-                                    require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
-
-                                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\')
-                                        .let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
-                                    backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
-                                    val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
+                        if (completed) return
+                        renderer.postVisualStateCallback(System.nanoTime(), object : WebView.VisualStateCallback() {
+                            override fun onComplete(requestId: Long) {
+                                if (completed) return
+                                renderer.evaluateJavascript("(function(){return Math.max(document.documentElement.scrollHeight,document.body.scrollHeight,document.documentElement.offsetHeight,document.body.offsetHeight);})()") { heightResult ->
+                                    if (completed) return@evaluateJavascript
                                     try {
-                                        backupManager.openFile(uri, "application/pdf", title)
-                                    } catch (openError: Exception) {
-                                        android.util.Log.w("APPartmanPDF", "PDF kaydedildi ancak açılamadı", openError)
-                                    }
-                                    finish(
-                                        value = """{"saved":true,"opened":true,"fileName":${JSONObject.quote(safeName)},"bytes":${bytes.size}}"""
-                                    )
-                                } finally {
-                                    pdf.close()
+                                        val cssHeight = heightResult?.trim()?.trim('"')?.toFloatOrNull() ?: renderer.contentHeight.toFloat()
+                                        val heightPx = (cssHeight * renderer.scale).toInt().coerceAtLeast(100)
+                                        require(heightPx < 100_000) { "PDF sayfa yüksekliği geçersiz: $heightPx px" }
+                                        renderer.measure(View.MeasureSpec.makeMeasureSpec(renderWidthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY))
+                                        renderer.layout(0, 0, renderWidthPx, heightPx)
+                                        renderer.requestLayout(); renderer.invalidate()
+                                        renderer.postVisualStateCallback(System.nanoTime(), object : WebView.VisualStateCallback() {
+                                            override fun onComplete(requestId: Long) {
+                                                if (completed) return
+                                                try {
+                                                    val pdf = PdfDocument()
+                                                    try {
+                                                        val pageWidth = 595; val pageHeight = 842
+                                                        val scale = pageWidth.toFloat() / renderWidthPx.toFloat()
+                                                        val pageContentHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
+                                                        val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceIn(1, 100)
+                                                        for (index in 0 until pageCount) {
+                                                            val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+                                                            page.canvas.drawColor(Color.WHITE); page.canvas.save(); page.canvas.scale(scale, scale)
+                                                            page.canvas.translate(0f, -(index * pageContentHeight).toFloat()); renderer.draw(page.canvas)
+                                                            page.canvas.restore(); pdf.finishPage(page)
+                                                        }
+                                                        val output = java.io.ByteArrayOutputStream(); pdf.writeTo(output)
+                                                        val bytes = output.toByteArray()
+                                                        require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
+                                                        val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                                                        backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
+                                                        val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
+                                                        var opened = false
+                                                        try { backupManager.openFile(uri, "application/pdf", title); opened = true }
+                                                        catch (openError: Exception) { android.util.Log.w("APPartmanPDF", "PDF kaydedildi ancak açılamadı", openError) }
+                                                        finish(value = """{"saved":true,"opened":$opened,"fileName":${JSONObject.quote(safeName)},"bytes":${bytes.size},"pages":$pageCount}""")
+                                                    } finally { pdf.close() }
+                                                } catch (e: Exception) {
+                                                    android.util.Log.e("APPartmanPDF", "PDF çizim/kayıt işlemi başarısız", e)
+                                                    finish(error = e.message ?: "PDF oluşturulamadı.")
+                                                }
+                                            }
+                                        })
+                                    } catch (e: Exception) { android.util.Log.e("APPartmanPDF", "PDF ölçüm işlemi başarısız", e); finish(error = e.message ?: "PDF içeriği ölçülemedi.") }
                                 }
-                            } catch (e: Exception) {
-                                android.util.Log.e("APPartmanPDF", "PDF üretimi başarısız", e)
-                                finish(error = e.message ?: "PDF oluşturulamadı.")
                             }
-                        }
+                        })
                     }
-
-                    override fun onReceivedError(
-                        view: WebView?,
-                        request: WebResourceRequest?,
-                        error: android.webkit.WebResourceError?
-                    ) {
+                    override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
                         super.onReceivedError(view, request, error)
-                        if (request?.isForMainFrame == true) {
-                            finish(error = "PDF sayfası yüklenemedi: ${error?.description ?: "bilinmeyen WebView hatası"}")
-                        }
+                        if (request?.isForMainFrame == true) finish(error = "PDF sayfası yüklenemedi: ${error?.description ?: "bilinmeyen WebView hatası"}")
                     }
                 }
                 renderer.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
-            } catch (e: Exception) {
-                finish(error = e.message ?: "PDF hazırlığı başlatılamadı.")
-            }
+            } catch (e: Exception) { finish(error = e.message ?: "PDF hazırlığı başlatılamadı.") }
         }
     }
-
     internal fun windowResolve(idJs: String, valueJs: String, errorJs: String) {
         if (!::webView.isInitialized) return
         webView.evaluateJavascript("window.__APPartmanNativeResolve&&window.__APPartmanNativeResolve($idJs,$valueJs,$errorJs);", null)
