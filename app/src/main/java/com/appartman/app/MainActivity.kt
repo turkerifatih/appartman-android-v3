@@ -135,7 +135,9 @@ class MainActivity : ComponentActivity() {
                 copyText:t=>call('copyText',t),
                 saveSvgPdfAndOpen:(s,n,t)=>call('saveSvgPdfAndOpen',s,n,t)
               };
-              window.AppartmanNative={exitApp:()=>b.exitApp()};
+              const pdfExport=(s,n,t)=>call('saveSvgPdfAndOpen',s,n,t);
+              window.__APPartmanPdfExport=pdfExport;
+              window.AppartmanNative={exitApp:()=>b.exitApp(),saveSvgPdfAndOpen:pdfExport};
             })();
             </script>
         """.trimIndent()
