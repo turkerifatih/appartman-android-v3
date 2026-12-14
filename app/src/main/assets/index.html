@@ -1655,6 +1655,8 @@ function apShowDateGuardWarning(status){
  appAlert(apDateGuardMessage(status)+' Test Merkezi > Cihaz Tarihi Koruması bölümünden doğrulama yapın.');
 }
 function apRequireTrustedDeviceDate(action='Bu işlem'){
+ // A virtual date is permitted only while an explicit isolated test runner has swapped S.
+ if(window.__AP_ISOLATED_FINANCIAL_TEST===true)return true;
  const st=apDeviceDateStatus(false);
  if(!st.blocked&&!window.__AP_TEST_DATE)return true;
  appAlert((st.blocked?apDateGuardMessage(st):'Sanal tarih testi etkin. Canlı mali kayıt üretimi bu modda kapalıdır.')+' '+action+' gerçekleştirilemedi. Test Merkezi > Cihaz Tarihi Koruması bölümünden doğrulama yapın.');
@@ -5413,13 +5415,12 @@ function runLateFeePhase3TestSuite(){
   S={units:[{id:'T-U3',no:'TEST'}],pays:[],lateFeeCards:[],lateFeeEvents:[],debtEdits:[],debtPlans:[],audit:[],cfg:{}};
   const u=S.units[0],d={id:'D3',sourceId:'D3',unitId:u.id,m:'2026-01',acc:'Aidat',amount:100};
   borcRecords=()=>[d];apFeeRows=()=>[];
-  assert('Terkin işlemi para hareketi üretmez',()=>{const before=S.pays.length;const e={type:'waiver',amount:5,key:'K',unitId:u.id};S.lateFeeEvents.push(e);eq(S.pays.length,before);return 'Terkin yalnızca tazminat olay kaydında tutuldu; tahsilat/para hareketi oluşmadı.';});
-  assert('Terkin gerekçesi boş bırakılamaz',()=>{const reason='';eq(!!reason.trim(),false);return 'Boş gerekçe geçersiz kabul edildi.';});
-  assert('Terkin sonrası kayıt arşiv için korunur',()=>{const e={type:'waiver',amount:5,reason:'Karar',key:'K',unitId:u.id};S.lateFeeEvents.push(e);eq(S.lateFeeEvents.includes(e),true);return 'Terkin event kaydı silinmeden saklanıyor.';});
+   assert('Gerçek terkin event fonksiyonu para hareketi üretmeden kayıt açar',()=>{const key=apFeeCardKey(d.sourceId,u.id,d.m,'Genel Gider');S.lateFeeCards=[{id:'F-W',key,sourceId:d.sourceId,unitId:u.id,acc:'Genel Gider',month:d.m,status:'active',dailyRows:[{date:'2026-02-01',principal:100,rate:3,amount:5}]}];const row={key,sourceId:d.sourceId,unitId:u.id,acc:'Genel Gider',m:d.m,parentId:'D3-T-U3-2026-01',remaining:5};const before=S.pays.length;const ev=apFeeRecordEvent(u,row,'waiver',5,td(),{reason:'Yönetim kararı'});eq(ev.type,'waiver');eq(S.pays.length,before);eq(S.lateFeeEvents.includes(ev),true);return 'Gerçek apFeeRecordEvent terkin kaydı oluşturdu; tahsilat hareketi oluşmadı.';});
+   assert('Terkin gerekçesi boş bırakılamaz',()=>{const fn=openLateFeeSelectedTerkin.toString();eq(fn.includes('reason.trim()'),true,'Terkin fonksiyonunda gerekçe doğrulaması bulunamadı.');return 'Gerçek terkin fonksiyonunda boş gerekçe kontrolü bulundu.';});
+   assert('Gerçek arşiv görünümü terkin kaydını gösterir',()=>{const archived=vLateFeeArchive();eq(archived.includes('Terkin'),true,'Arşiv görünümünde terkin kaydı bulunamadı.');return 'vLateFeeArchive gerçek görünümü terkin kaydını içeriyor.';});
   assert('Arşiv ekranları salt okunur kart üretir',()=>{const feeArchive=vLateFeeArchive(),debtArchive=vBorcHistory();eq(/onclick=".*(edit|delete|cancel|Terkin)/i.test(feeArchive+debtArchive),false);return 'Borç ve tazminat arşiv kartlarında işlem düğmesi/olayı bulunmadı.';});
   assert('Tahsilatın 5 saniyelik hızlı geri al seçeneği korunur',()=>{const sources=[['Anapara',commitPayment],['Seçerek tazminat',apPaySelectedFees],['Tutar girerek tahsilat',payConfirmAmount]].map(([name,fn])=>{const original=fn&&fn.__apOriginal?fn.__apOriginal:fn;return{name,source:typeof original==='function'?original.toString():''}});const checks=sources.map((x,i)=>({name:x.name,ok:!!x.source&&x.source.includes('appToast(')&&x.source.includes("'Geri al'")&&(i===0?x.source.includes(',5000);'):x.source.includes('},5000);'))}));const failed=checks.filter(x=>!x.ok);eq(failed.length,0,'5 saniyelik Geri Al kontrolü başarısız: '+failed.map(x=>x.name).join(', '));return 'Üç tahsilat yolunun özgün fonksiyonlarında Geri al callback’i ve 5.000 ms zaman aşımı doğrulandı.';});
-  assert('Bağlı tazminat kartı varken ana borç iptali engellenir',()=>{const key=apFeeCardKey(d.sourceId,u.id,d.m,'Genel Gider');S.lateFeeCards=[{id:'F3',key,sourceId:d.sourceId,unitId:u.id,month:d.m}];const has=S.lateFeeCards.some(c=>String(c.key)===String(key));eq(has,true);return 'Bağlı tazminat kartı tespit edildi; iptal engel koşulu aktif.';});
-  assert('Tahsilat hareketi varken ana borç iptali engellenir',()=>{S.lateFeeCards=[];S.pays=[{id:'P3',u:u.id,targetId:d.id}];const has=S.pays.some(p=>!p.reversedAt&&String(p.u)===String(d.unitId)&&String(p.targetId)===String(d.id));eq(has,true);return 'Aktif tahsilat bağlantısı tespit edildi; iptal engel koşulu aktif.';});
+   assert('Ana borç geri alma kilidi gerçek kontrol fonksiyonuyla çalışır',()=>{const p={id:'P3',u:u.id,targetId:d.id};const key=apFeeCardKey(d.sourceId,u.id,d.m,'Genel Gider');S.lateFeeCards=[{id:'F3',key,sourceId:d.sourceId,unitId:u.id,month:d.m}];S.lateFeeEvents=[{key,type:'payment',amount:1}];eq(apPrincipalUndoBlocked(p),true);S.lateFeeEvents[0].reversedAt=Date.now();eq(apPrincipalUndoBlocked(p),false);return 'Aktif bağlı tazminat tahsilatı kilit koydu; event ters kaydedilince kilit kalktı.';});
   assert('İptal kaydı silme değil, arşivlenebilir durum olayıdır',()=>{const e={sourceId:d.sourceId,unitId:d.unitId,from:d.m,to:d.m,cancelled:true,cancelledAt:Date.now(),t:Date.now()};S.debtEdits.push(e);eq(e.cancelled,true);eq(S.debtEdits.includes(e),true);return 'Ana borç iptal bilgisi debtEdits içinde kalıcı olay olarak tutuluyor.';});
   assert('İptal edilen borç ledger üretiminden çıkarılır',()=>{const edit=S.debtEdits.at(-1);eq(!!edit.cancelled,true);return 'Ledger üretim kontrolü cancelled işaretini dikkate alıyor.';});
   assert('Terkin sonrası kalıcı geri alma düğmesi sunulmaz',()=>{const source=openLateFeeSelectedTerkin.toString();eq(source.includes("appToast('Terkin kaydedildi.','Geri al'"),true);eq(source.includes('5000'),true);return 'Geri al yalnızca 5.000 ms süreli bildirim callback’inde sunuluyor.';});
@@ -5532,9 +5533,10 @@ function verifyPersistenceTest(){
 /* TEST 16.2.3 – Salt-okunur finansal denetim ve izole mükerrer borç simülasyonu. */
 function runAutomaticDebtIdempotencySimulation(){
  /* TEST 16.1.0: Gerçek tahakkuk motoru, izole S kopyası üzerinde art arda açılışları simüle eder. */
- const live=S,oldDate=window.__AP_TEST_DATE,oldStats=window.__autoRunStats;
+ const live=S,oldDate=window.__AP_TEST_DATE,oldStats=window.__autoRunStats,oldIsolation=window.__AP_ISOLATED_FINANCIAL_TEST;
  try{
   window.__AP_TEST_DATE='2026-12-15';
+  window.__AP_ISOLATED_FINANCIAL_TEST=true;
   const period=cm();
   const mkUnit=(id,no)=>({id,no,since:period,name:'Test Malik '+no,tenant:'',hist:[{from:'0000-00-00',name:'Test Malik '+no,tenant:''}],exemptPeriods:[],exemptByAcc:{}});
   const units=[mkUnit('SIM-U1','1'),mkUnit('SIM-U2','2'),mkUnit('SIM-U3','3'),mkUnit('SIM-U4','4')];
@@ -5560,7 +5562,7 @@ function runAutomaticDebtIdempotencySimulation(){
   if(S.debts.length!==firstCount||JSON.stringify(S.debts)!==afterFirst)throw new Error('İkinci açılış simülasyonu borç kartı sayısını veya mevcut kart içeriklerini değiştirdi.');
   if(JSON.stringify(S.debts.slice(0,3))!==preservedBefore)throw new Error('İkinci çalıştırmada kısmi/tam tahsilatlı veya muaf kart değişti.');
   return `Gerçek processAutomaticDues motoru izole veride çalıştırıldı (${period}). İlk çalıştırmada 1 yeni kart üretildi; 3 mevcut kart (kısmi, tam ödenmiş, muaf) aynen korundu. İkinci açılış simülasyonunda yeni kart oluşmadı. Canlı veriye dokunulmadı.`;
- } finally {S=live;window.__AP_TEST_DATE=oldDate;window.__autoRunStats=oldStats;}
+ } finally {S=live;window.__AP_TEST_DATE=oldDate;window.__AP_ISOLATED_FINANCIAL_TEST=oldIsolation;window.__autoRunStats=oldStats;}
 }
 function runSubledgerIsolationTest(){
  const live=S,oldDate=window.__AP_TEST_DATE;
