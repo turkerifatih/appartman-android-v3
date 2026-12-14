@@ -59,8 +59,24 @@ class MainActivity : ComponentActivity() {
             overScrollMode = WebView.OVER_SCROLL_NEVER
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
-                    val scheme = request?.url?.scheme ?: return false
-                    return scheme !in setOf("file", "content", "about", "data")
+                    val uri = request?.url ?: return false
+                    val scheme = uri.scheme?.lowercase() ?: return false
+                    if (scheme in setOf("file", "content", "about", "data")) return false
+                    return try {
+                        val intent = when (scheme) {
+                            "mailto" -> Intent(Intent.ACTION_SENDTO, uri)
+                            "http", "https" -> Intent(Intent.ACTION_VIEW, uri)
+                            else -> return true
+                        }
+                        startActivity(intent)
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        android.widget.Toast.makeText(this@MainActivity, "Bu bağlantıyı açabilecek bir uygulama bulunamadı.", android.widget.Toast.LENGTH_LONG).show()
+                        true
+                    } catch (e: Exception) {
+                        android.widget.Toast.makeText(this@MainActivity, e.message ?: "Bağlantı açılamadı.", android.widget.Toast.LENGTH_LONG).show()
+                        true
+                    }
                 }
             }
             webChromeClient = object : WebChromeClient() {
