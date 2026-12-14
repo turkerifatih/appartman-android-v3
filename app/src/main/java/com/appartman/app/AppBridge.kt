@@ -23,6 +23,7 @@ class AppBridge(private val activity: Activity, private val storage: BackupManag
     @JavascriptInterface fun listBackups(id: String) = run(id) { JSONArray(storage.listPublicFiles("Yedekler", ".json")) }
     @JavascriptInterface fun readBackup(id: String, name: String) = run(id) { storage.readPublicFile("Yedekler", name) ?: storage.readPrivateBackup(name) ?: error("Yedek bulunamadı.") }
     @JavascriptInterface fun saveReceipt(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Makbuzlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
+    @JavascriptInterface fun saveDocument(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Belgeler", name, mime(dataUrl), decode(dataUrl)); "OK" }
     @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), mime(dataUrl)); activity.runOnUiThread { storage.shareFile(uri, title) }; true }
     @JavascriptInterface fun openDocumentAndView(id: String, dataUrl: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), contentType); activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true }
     @JavascriptInterface fun copyText(id: String, text: String) = run(id) { val cm=activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true }
