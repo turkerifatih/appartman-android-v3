@@ -2529,6 +2529,10 @@ async function txAttachLater(t,file){
    t.docSize=file.size;
    t.docData=reader.result;
    delete t.docDataRef;
+   if(window.AppartmanBackup?.saveDocument) {
+    const ext=t.docMime==='application/pdf'?'pdf':(t.docMime.split('/')[1]||'bin').replace('jpeg','jpg');
+    await window.AppartmanBackup.saveDocument(t.docData,t.docNo+'.'+ext);
+   }
    if(window.__APPartmanExternalizeDocuments)await window.__APPartmanExternalizeDocuments(S);
    if(save()===false)throw new Error('Belge uygulama arşivine kaydedilemedi.');
    R();
