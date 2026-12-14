@@ -15,7 +15,17 @@ class BackupManager(private val context: Context) {
     fun hasTreeUri(): Boolean = treeUri() != null
     private fun treeUri(): Uri? = prefs.getString(KEY_TREE_URI, null)?.let(Uri::parse)
     private fun root(): DocumentFile { val uri=treeUri() ?: error("Önce APPartman klasörünü seçerek erişim izni verin."); return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.") }
-    private fun folder(name: String): DocumentFile = root().findFile(name)?.takeIf { it.isDirectory } ?: root().createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
+    private fun folder(name: String): DocumentFile {
+        val base = root()
+        base.findFile(name)?.takeIf { it.isDirectory }?.let { return it }
+        if (name == "Döküm") {
+            val legacy = base.findFile("Doküman")?.takeIf { it.isDirectory }
+            if (legacy != null && legacy.renameTo("Döküm")) {
+                base.findFile("Döküm")?.takeIf { it.isDirectory }?.let { return it }
+            }
+        }
+        return base.createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
+    }
     fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
     fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
     fun writePublicFile(folderName: String, name: String, mime: String, bytes: ByteArray): Uri { val dir=folder(folderName); val n=safe(name); dir.findFile(n)?.delete(); val f=dir.createFile(mime,n) ?: error("Dosya oluşturulamadı: $n"); context.contentResolver.openOutputStream(f.uri,"w")?.use { it.write(bytes) } ?: error("Dosya yazma akışı açılamadı."); return f.uri }
