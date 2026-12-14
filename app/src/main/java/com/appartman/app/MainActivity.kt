@@ -138,7 +138,7 @@ class MainActivity : ComponentActivity() {
         """.trimIndent()
         val headMatch = Regex("(?i)<head[^>]*>").find(source)
         val injected = if (headMatch != null) source.replaceRange(headMatch.range, headMatch.value + facade) else facade + source
-        webView.loadDataWithBaseURL("file:///android_asset/", injected, "text/html", "UTF-8", null)
+        webView.loadDataWithBaseURL("file:///android_asset/index.html", injected, "text/html", "UTF-8", null)
     }
 
     internal fun windowResolve(idJs: String, valueJs: String, errorJs: String) {
