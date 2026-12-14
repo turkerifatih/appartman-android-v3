@@ -304,15 +304,14 @@ class MainActivity : ComponentActivity() {
                                                             } finally { bitmap.recycle() }
                                                             pdf.finishPage(page)
                                                         }
-                                                        val output = java.io.ByteArrayOutputStream(); pdf.writeTo(output)
-                                                        val bytes = output.toByteArray()
-                                                        require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
                                                         val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
-                                                        val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf", bytes)
+                                                        val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf") { output ->
+                                                            pdf.writeTo(output)
+                                                        }
                                                         var opened = false
                                                         try { backupManager.openFile(uri, "application/pdf", title); opened = true }
                                                         catch (openError: Exception) { android.util.Log.w("APPartmanPDF", "PDF kaydedildi ancak açılamadı", openError) }
-                                                        finish(value = """{"saved":true,"opened":$opened,"fileName":${JSONObject.quote(safeName)},"bytes":${bytes.size},"pages":$pageCount}""")
+                                                        finish(value = """{"saved":true,"opened":$opened,"fileName":${JSONObject.quote(safeName)},"pages":$pageCount}""")
                                                     } finally { pdf.close() }
                                                 } catch (e: Exception) {
                                                     android.util.Log.e("APPartmanPDF", "PDF çizim/kayıt işlemi başarısız", e)
@@ -359,13 +358,11 @@ class MainActivity : ComponentActivity() {
                 val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
                 page.canvas.drawBitmap(image, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
                 document.finishPage(page)
-                val output = java.io.ByteArrayOutputStream()
-                document.writeTo(output)
-                val bytes = output.toByteArray()
-                require(bytes.size > 500) { "Gider belgesi PDF dosyası boş oluşturuldu." }
                 val rawName = fileName.substringAfterLast('/').substringAfterLast('\\')
                 val safeName = if (rawName.endsWith(".pdf", true)) rawName else rawName + ".pdf"
-                val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf", bytes)
+                val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf") { output ->
+                    document.writeTo(output)
+                }
                 backupManager.openFile(uri, "application/pdf", title)
                 val result = JSONObject().put("saved", true).put("opened", true).put("folder", folderName).put("fileName", safeName).put("bytes", bytes.size)
                 windowResolve(JSONObject.quote(id), result.toString(), "null")
