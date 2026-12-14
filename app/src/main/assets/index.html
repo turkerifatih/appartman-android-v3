@@ -4014,18 +4014,34 @@ async function addDecisionFiles(files){
  decisionPickedFiles.push(...incoming);renderDecisionPickedFiles();
 }
 function removeDecisionFile(index){decisionPickedFiles.splice(index,1);renderDecisionPickedFiles()}
-function addDecision(){
+function decisionArchiveFileName(f){
+ const mime=String(f.mime||'application/octet-stream');
+ const ext=mime==='application/pdf'?'pdf':({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/bmp':'bmp','image/heic':'heic','image/heif':'heif','image/avif':'avif'}[mime]||'bin');
+ return String(f.docNo||f.name||'karar-belgesi').replace(/[^A-Za-z0-9._-]/g,'_').replace(/\.(pdf|png|jpe?g|webp|gif|bmp|heic|heif|avif)$/i,'')+'.'+ext;
+}
+async function archiveDecisionDocuments(docs){
+ if(!window.AppartmanBackup?.isAndroid||!window.AppartmanBackup?.saveDecisionDocument)return docs;
+ for(const f of docs){
+  if(!f.data)continue;
+  const archiveName=f.archivedFileName||decisionArchiveFileName(f);
+  await window.AppartmanBackup.saveDecisionDocument(String(f.data),archiveName);
+  f.archivedFileName=archiveName;
+ }
+ return docs;
+}
+async function addDecision(){
  const title=$('#decTitle').value.trim(),files=decisionPickedFiles.slice();
  if(!title){appAlert('Lütfen kararın konusunu yazın.');return}
  if(files.length>5){appAlert('En fazla 5 belge yükleyebilirsiniz.');return}
  if(files.some(f=>!(/^application\/pdf$/.test(f.type)||/^image\//.test(f.type)))){appAlert('Yalnızca PDF veya fotoğraf yükleyebilirsiniz.');return}
  if(files.some(f=>f.size>1.5*1024*1024)){appAlert('Her dosya için 1,5 MB sınırı vardır.');return}
- readDecisionFiles(files,docs=>{
+ readDecisionFiles(files,async docs=>{
   ensureDecisionStore();
   const item={id:uidn(),no:$('#decNo').value.trim(),kind:$('#decKind').value,date:$('#decDate').value||td(),title,docs:[],createdAt:Date.now()};
   item.docs=numberDecisionDocs(item,docs);
+  try{await archiveDecisionDocuments(item.docs)}catch(e){appAlert('Karar belgesi Kararlar klasörüne kaydedilemedi: '+(e.message||'Dosya hatası'));return}
   S.decisions.push(item);
-  if(save()===false){S.decisions.pop();appAlert('Kayıt saklanamadı. Lütfen yeniden deneyin.');return}
+  if(save()===false){S.decisions.pop();appAlert('Kayıt saklanamadı. Dosyalar Kararlar klasöründe kaldı; tekrar deneyebilirsiniz.');return}
   decisionMode='list';R();
  });
 }
@@ -4078,11 +4094,12 @@ function addMoreDecisionDocs(id){
   const files=decisionMoreFiles.slice();
   if(!files.length){appAlert('Lütfen eklenecek belgeyi seçin.');return}
   if(current.length+files.length>5){appAlert("Toplam belge sayısı 5'i geçemez.");return}
-  readDecisionFiles(files,added=>{
+  readDecisionFiles(files,async added=>{
    const old=d.docs;
    const merged=[...current,...numberDecisionDocs(d,added)];
+   try{await archiveDecisionDocuments(merged)}catch(e){appAlert('Karar belgesi Kararlar klasörüne kaydedilemedi: '+(e.message||'Dosya hatası'));return}
    d.docs=merged;delete d.data;delete d.fileName;delete d.mimeType;
-   if(save()===false){d.docs=old;appAlert('Belgeler kaydedilemedi. Lütfen yeniden deneyin.');return}
+   if(save()===false){d.docs=old;appAlert('Belgeler kaydedilemedi. Dosyalar Kararlar klasöründe kaldı; tekrar deneyebilirsiniz.');return}
    R();
    decisionDetail(id);
   });
@@ -4103,7 +4120,11 @@ async function openDataDoc(id,index){
   const data=f.data||await window.__APPartmanReadDocument(f,'data');
   const mime=String(data).match(/^data:([^;,]+)/)?.[1]||f.mime||'application/pdf';
   const extension=mime==='application/pdf'?'pdf':({'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/gif':'gif','image/bmp':'bmp','image/heic':'heic','image/heif':'heif','image/avif':'avif'}[mime]||'img');
-  const fileName=`${String(f.docNo||f.name||'karar-belgesi').replace(/\.(pdf|png|jpe?g|webp)$/i,'')}.${extension}`;
+  const fileName=f.archivedFileName||decisionArchiveFileName({...f,mime});
+  if(window.AppartmanBackup?.isAndroid&&window.AppartmanBackup?.openSavedDocument){
+   if(!f.archivedFileName){await window.AppartmanBackup.saveDecisionDocument(String(data),fileName);f.archivedFileName=fileName;save();}
+   await window.AppartmanBackup.openSavedDocument('Kararlar',fileName,String(f.docNo||f.originalName||f.name||'Karar belgesi'),mime);return;
+  }
   if(window.AppartmanBackup?.isAndroid&&window.AppartmanBackup?.openDocumentAndView){await window.AppartmanBackup.openDocumentAndView(String(data),fileName,String(f.docNo||f.originalName||f.name||'Karar belgesi'),mime);return;}
   const old=document.getElementById('decisionDocPreview');old?.remove();
   const ov=document.createElement('div');ov.id='decisionDocPreview';ov.style.cssText='position:fixed;inset:0;z-index:100002;background:rgba(3,9,22,.96);display:flex;flex-direction:column;padding:12px;box-sizing:border-box';
