@@ -44,8 +44,16 @@ class BackupManager(private val context: Context) {
         try {
             val stream = context.contentResolver.openOutputStream(temp.uri, "w")
                 ?: error("Dosya yazma akışı açılamadı: $targetName")
-            stream.use { output -> writer(output); output.flush() }
-            require(temp.length() > 0L) { "Yeni dosya boş yazıldı: $targetName" }
+            var bytesWritten = 0L
+            val counting = object : java.io.FilterOutputStream(stream) {
+                override fun write(value: Int) { out.write(value); bytesWritten++ }
+                override fun write(buffer: ByteArray, offset: Int, length: Int) {
+                    out.write(buffer, offset, length)
+                    bytesWritten += length
+                }
+            }
+            counting.use { output -> writer(output); output.flush() }
+            require(bytesWritten > 0L) { "Yeni dosya boş yazıldı: $targetName" }
 
             previous = dir.findFile(targetName)?.takeIf { it.isFile }
             if (previous != null) {
