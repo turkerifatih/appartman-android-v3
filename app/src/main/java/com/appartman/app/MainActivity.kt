@@ -141,6 +141,7 @@ class MainActivity : ComponentActivity() {
                 listBackups:()=>call('listBackups'),
                 readBackup:n=>call('readBackup',n),
                 saveReceipt:(d,n)=>call('saveReceipt',d,n),
+                saveDocument:(d,n)=>call('saveDocument',d,n),
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
@@ -183,6 +184,7 @@ class MainActivity : ComponentActivity() {
                 listBackups:()=>call('listBackups'),
                 readBackup:n=>call('readBackup',n),
                 saveReceipt:(d,n)=>call('saveReceipt',d,n),
+                saveDocument:(d,n)=>call('saveDocument',d,n),
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
@@ -208,7 +210,6 @@ class MainActivity : ComponentActivity() {
                 // PDF çiziminde View alpha değeri çıktıya da uygulanır.
                 // 0.01f kullanılması PDF içeriğini neredeyse tamamen şeffaf yapıyordu.
                 alpha = 1f
-                translationX = -renderWidthPx.toFloat() - 20f
                 setLayerType(View.LAYER_TYPE_SOFTWARE, null)
                 isClickable = false
                 isFocusable = false
@@ -219,7 +220,7 @@ class MainActivity : ComponentActivity() {
                 settings.loadsImagesAutomatically = true
                 settings.allowFileAccess = true
             }
-            rootLayout.addView(renderer, FrameLayout.LayoutParams(renderWidthPx, 1))
+            rootLayout.addView(renderer, FrameLayout.LayoutParams(renderWidthPx, FrameLayout.LayoutParams.WRAP_CONTENT))
 
             fun finish(value: String = "null", error: String? = null) {
                 if (completed) return
@@ -250,6 +251,7 @@ class MainActivity : ComponentActivity() {
                                         require(heightPx < 100_000) { "PDF sayfa yüksekliği geçersiz: $heightPx px" }
                                         renderer.measure(View.MeasureSpec.makeMeasureSpec(renderWidthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY))
                                         renderer.layout(0, 0, renderWidthPx, heightPx)
+                                        renderer.layoutParams = FrameLayout.LayoutParams(renderWidthPx, heightPx)
                                         renderer.requestLayout(); renderer.invalidate()
                                         renderer.postVisualStateCallback(System.nanoTime(), object : WebView.VisualStateCallback() {
                                             override fun onComplete(requestId: Long) {
@@ -263,9 +265,26 @@ class MainActivity : ComponentActivity() {
                                                         val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceIn(1, 100)
                                                         for (index in 0 until pageCount) {
                                                             val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
-                                                            page.canvas.drawColor(Color.WHITE); page.canvas.save(); page.canvas.scale(scale, scale)
-                                                            page.canvas.translate(0f, -(index * pageContentHeight).toFloat()); renderer.draw(page.canvas)
-                                                            page.canvas.restore(); pdf.finishPage(page)
+                                                            page.canvas.drawColor(Color.WHITE)
+                                                            val bitmap = android.graphics.Bitmap.createBitmap(renderWidthPx, heightPx, android.graphics.Bitmap.Config.ARGB_8888)
+                                                            try {
+                                                                val bitmapCanvas = android.graphics.Canvas(bitmap)
+                                                                bitmapCanvas.drawColor(Color.WHITE)
+                                                                renderer.draw(bitmapCanvas)
+                                                                var visibleInk = false
+                                                                for (y in intArrayOf(heightPx / 4, heightPx / 2, heightPx * 3 / 4)) {
+                                                                    for (x in intArrayOf(renderWidthPx / 4, renderWidthPx / 2, renderWidthPx * 3 / 4)) {
+                                                                        val c = bitmap.getPixel(x.coerceIn(0, renderWidthPx - 1), y.coerceIn(0, heightPx - 1))
+                                                                        if (android.graphics.Color.red(c) < 245 || android.graphics.Color.green(c) < 245 || android.graphics.Color.blue(c) < 245) visibleInk = true
+                                                                    }
+                                                                }
+                                                                require(visibleInk) { "PDF çizimi boş görünüyor; belge kaydedilmedi." }
+                                                                page.canvas.save()
+                                                                page.canvas.scale(scale, scale)
+                                                                page.canvas.drawBitmap(bitmap, 0f, -(index * pageContentHeight).toFloat(), null)
+                                                                page.canvas.restore()
+                                                            } finally { bitmap.recycle() }
+                                                            pdf.finishPage(page)
                                                         }
                                                         val output = java.io.ByteArrayOutputStream(); pdf.writeTo(output)
                                                         val bytes = output.toByteArray()
