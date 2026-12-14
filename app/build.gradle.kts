@@ -7,7 +7,7 @@ android {
         applicationId = "com.appartman.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 30000
+        versionCode = 30001
         versionName = "3.0.0"
     }
     buildTypes {
