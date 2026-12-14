@@ -2469,7 +2469,7 @@ function txForm(t0){
      appAlert('Yalnızca 1,5 MB altında PDF veya görsel yükleyebilirsiniz.');return;
    }
    let reader=null;
-   const commit=()=>{
+   const commit=async()=>{
      if(picked){
        const year=(record.d||td()).slice(0,4);
        record.docNo=txDocNo(type,year);
@@ -2477,7 +2477,7 @@ function txForm(t0){
        record.docMime=picked.type||'application/octet-stream';
        record.docSize=picked.size;
        record.docData=reader.result;
-       if(window.AppartmanBackup?.saveDocument){const ext=record.docMime==='application/pdf'?'pdf':(record.docMime.split('/')[1]||'bin').replace('jpeg','jpg');window.AppartmanBackup.saveDocument(record.docData,record.docNo+'.'+ext).catch(e=>appAlert('Gider belgesi Appartman/Belgeler klasörüne kopyalanamadı: '+(e.message||'Kayıt hatası.')));}
+       if(window.AppartmanBackup?.saveDocument){const ext=record.docMime==='application/pdf'?'pdf':(record.docMime.split('/')[1]||'bin').replace('jpeg','jpg');await window.AppartmanBackup.saveDocument(record.docData,record.docNo+'.'+ext);}
      }
      S.tx.push(record);
      if(save()===false){S.tx=S.tx.filter(x=>x!==record);appAlert('Kayıt saklanamadı. Lütfen yeniden deneyin.');return}
