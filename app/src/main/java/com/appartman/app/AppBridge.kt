@@ -26,7 +26,7 @@ class AppBridge(private val activity: Activity, private val storage: BackupManag
     @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), mime(dataUrl)); activity.runOnUiThread { storage.shareFile(uri, title) }; true }
     @JavascriptInterface fun openDocumentAndView(id: String, dataUrl: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), contentType); activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true }
     @JavascriptInterface fun copyText(id: String, text: String) = run(id) { val cm=activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true }
-    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String) { resolve(id, error = "Android PDF dışa aktarma bileşeni henüz tamamlanmadı.") }
+    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String) { (activity as? MainActivity)?.createPdfFromSvg(id, svg, name, title) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
     @JavascriptInterface fun exitApp() { activity.runOnUiThread { exit() } }
     private fun run(id: String, action: () -> Any?) { try { resolve(id, action()) } catch (e: Exception) { resolve(id, error = e.message ?: "Android dosya işlemi başarısız.") } }
     private fun decode(data: String): ByteArray { val comma=data.indexOf(','); require(data.startsWith("data:") && comma>0) { "Geçersiz dosya verisi." }; return Base64.decode(data.substring(comma+1), Base64.DEFAULT) }
