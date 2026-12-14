@@ -4766,7 +4766,7 @@ function openNativeBackupPicker(files){
   const date=f.modified?new Date(Number(f.modified)*1000).toLocaleString('tr-TR'):'';
   return `<button type="button" class="backup-file-row" onclick="loadNativeAppBackup(${i})"><strong>${safe}</strong><small>${escapeProjectText(date)}</small></button>`;
  }).join('');
- overlay.innerHTML=`<div class="backup-modal" role="dialog" aria-modal="true"><h2>Appartman yedekleri</h2><p>Telefon / APPartman klasöründen ya da telefondaki başka bir konumdan yedek seçin.</p><div class="backup-file-list">${rows}</div><div class="backup-modal-actions"><button type="button" onclick="document.getElementById('backupFileInput').click()">Telefondan JSON seç</button><button type="button" onclick="this.closest('.backup-modal-backdrop').remove()">Kapat</button></div></div>`;
+ overlay.innerHTML=`<div class="backup-modal" role="dialog" aria-modal="true"><h2>Appartman yedekleri</h2><p>Telefon / APPartman klasöründen ya da telefondaki başka bir konumdan yedek seçin.</p><div class="backup-file-list">${rows}</div><div class="backup-modal-actions"><button type="button" onclick="this.closest('.backup-modal-backdrop').remove();document.getElementById('backupFileInput').click()">Telefondan JSON seç</button><button type="button" onclick="this.closest('.backup-modal-backdrop').remove()">Kapat</button></div></div>`;
  overlay._files=files;overlay.addEventListener('click',e=>{if(e.target===overlay)overlay.remove();});document.body.appendChild(overlay);
 }
 async function loadNativeAppBackup(index){
@@ -4840,9 +4840,15 @@ function writeBackupStateAtomically(storage,nextState,nextProjects,nextDocSequen
  }
 }
 async function performBackupRestore(){
- const overlay=document.querySelector('.backup-modal-backdrop');
- const btn=document.getElementById('backupRestoreButton');
- if(!overlay||!btn||btn.disabled||!overlay._payload)return;
+ // Birden fazla yedek penceresi açık kalmış olabilir. Yalnızca geri yükleme
+ // verisini taşıyan pencereyi bul; boş dosya seçici penceresini kullanma.
+ const overlays=Array.from(document.querySelectorAll('.backup-modal-backdrop'));
+ const overlay=overlays.reverse().find(node=>node&&node._payload);
+ const btn=overlay?.querySelector('#backupRestoreButton');
+ if(!overlay||!btn||btn.disabled||!overlay._payload){
+  showBackupMessage('Geri yükleme penceresi bulunamadı. Yedek dosyasını yeniden seçin.','error');
+  return;
+ }
  const payload=overlay._payload;
  try{
   if(window.__APPartmanRecoveryPending&&!window.__APPartmanRecoveryRawSaved)throw new Error('Ham veri için kalıcı kurtarma kopyası oluşturulamadı; güvenli geri yükleme engellendi.');
