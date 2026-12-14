@@ -193,53 +193,108 @@ class MainActivity : ComponentActivity() {
     internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String) {
         runOnUiThread {
             val renderer = WebView(this)
-            renderer.settings.javaScriptEnabled = false
-            renderer.setBackgroundColor(Color.WHITE)
-            val safeSvg = svg.replace(Regex("(?i)<script[\\s\\S]*?</script>"), "")
-            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;width:100%;}svg{display:block;width:100%;height:auto;}</style></head><body>$safeSvg</body></html>"""
-            renderer.webViewClient = object : WebViewClient() {
-                override fun onPageFinished(view: WebView?, url: String?) {
-                    renderer.post {
-                        try {
-                            val widthPx = 794
-                            renderer.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
-                            val contentHeight = renderer.contentHeight.coerceAtLeast(renderer.measuredHeight).coerceAtLeast(100)
-                            val heightPx = (contentHeight * renderer.scale).toInt().coerceAtLeast(100)
-                            renderer.layout(0, 0, widthPx, heightPx)
-                            val pdf = PdfDocument()
-                            val pageWidth = 595
-                            val pageHeight = 842
-                            val scale = pageWidth.toFloat() / widthPx.toFloat()
-                            val pageContentHeight = (pageHeight / scale).toInt()
-                            val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceAtLeast(1)
-                            for (index in 0 until pageCount) {
-                                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
-                                page.canvas.drawColor(Color.WHITE)
-                                page.canvas.save()
-                                page.canvas.scale(scale, scale)
-                                page.canvas.translate(0f, -(index * pageContentHeight).toFloat())
-                                renderer.draw(page.canvas)
-                                page.canvas.restore()
-                                pdf.finishPage(page)
+            val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+            var completed = false
+            var timeout: Runnable? = null
+
+            fun finish(value: String = "null", error: String? = null) {
+                if (completed) return
+                completed = true
+                timeout?.let(mainHandler::removeCallbacks)
+                try { renderer.stopLoading(); renderer.destroy() } catch (_: Exception) {}
+                windowResolve(JSONObject.quote(id), value, error?.let(JSONObject::quote) ?: "null")
+            }
+
+            timeout = Runnable {
+                finish(error = "PDF sayfası 20 saniye içinde hazırlanamadı. Lütfen tekrar deneyin.")
+            }
+            mainHandler.postDelayed(timeout!!, 20_000L)
+
+            try {
+                renderer.settings.javaScriptEnabled = false
+                renderer.settings.domStorageEnabled = false
+                renderer.settings.loadsImagesAutomatically = true
+                renderer.setBackgroundColor(Color.WHITE)
+                val safeSvg = svg.replace(Regex("(?i)<script[\\\\s\\\\S]*?</script>"), "")
+                require(safeSvg.contains("<svg", ignoreCase = true)) { "PDF içeriğinde SVG belgesi bulunamadı." }
+                val html = """<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;width:100%;}svg{display:block;width:100%;height:auto;}</style></head><body>$safeSvg</body></html>"""
+
+                renderer.webViewClient = object : WebViewClient() {
+                    override fun onPageFinished(view: WebView?, url: String?) {
+                        super.onPageFinished(view, url)
+                        renderer.post {
+                            if (completed) return@post
+                            try {
+                                val widthPx = 794
+                                renderer.measure(
+                                    View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY),
+                                    View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+                                )
+                                val measuredHeight = renderer.contentHeight
+                                    .coerceAtLeast(renderer.measuredHeight)
+                                    .coerceAtLeast(100)
+                                val heightPx = (measuredHeight * renderer.scale).toInt().coerceAtLeast(100)
+                                renderer.layout(0, 0, widthPx, heightPx)
+
+                                val pdf = PdfDocument()
+                                try {
+                                    val pageWidth = 595
+                                    val pageHeight = 842
+                                    val scale = pageWidth.toFloat() / widthPx.toFloat()
+                                    val pageContentHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
+                                    val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceIn(1, 100)
+                                    for (index in 0 until pageCount) {
+                                        val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+                                        page.canvas.drawColor(Color.WHITE)
+                                        page.canvas.save()
+                                        page.canvas.scale(scale, scale)
+                                        page.canvas.translate(0f, -(index * pageContentHeight).toFloat())
+                                        renderer.draw(page.canvas)
+                                        page.canvas.restore()
+                                        pdf.finishPage(page)
+                                    }
+                                    val output = java.io.ByteArrayOutputStream()
+                                    pdf.writeTo(output)
+                                    val bytes = output.toByteArray()
+                                    require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
+
+                                    val safeName = fileName.substringAfterLast('/').substringAfterLast('\\\\')
+                                        .let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
+                                    backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
+                                    val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
+                                    try {
+                                        backupManager.openFile(uri, "application/pdf", title)
+                                    } catch (openError: Exception) {
+                                        android.util.Log.w("APPartmanPDF", "PDF kaydedildi ancak açılamadı", openError)
+                                    }
+                                    finish(
+                                        value = """{"saved":true,"opened":true,"fileName":${JSONObject.quote(safeName)},"bytes":${bytes.size}}"""
+                                    )
+                                } finally {
+                                    pdf.close()
+                                }
+                            } catch (e: Exception) {
+                                android.util.Log.e("APPartmanPDF", "PDF üretimi başarısız", e)
+                                finish(error = e.message ?: "PDF oluşturulamadı.")
                             }
-                            val output = java.io.ByteArrayOutputStream()
-                            pdf.writeTo(output)
-                            pdf.close()
-                            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').let { if (it.endsWith(".pdf", true)) it else it + ".pdf" }
-                            val bytes = output.toByteArray()
-                            backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
-                            val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
-                            renderer.destroy()
-                            backupManager.openFile(uri, "application/pdf", title)
-                            windowResolve(JSONObject.quote(id), "{\"saved\":true,\"opened\":true,\"fileName\":${JSONObject.quote(safeName)}}", "null")
-                        } catch (e: Exception) {
-                            renderer.destroy()
-                            windowResolve(JSONObject.quote(id), "null", JSONObject.quote(e.message ?: "PDF oluşturulamadı."))
+                        }
+                    }
+
+                    override fun onReceivedError(
+                        view: WebView?,
+                        request: WebResourceRequest?,
+                        error: android.webkit.WebResourceError?
+                    ) {
+                        super.onReceivedError(view, request, error)
+                        if (request?.isForMainFrame == true) {
+                            finish(error = "PDF sayfası yüklenemedi: ${error?.description ?: "bilinmeyen WebView hatası"}")
                         }
                     }
                 }
+                renderer.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+            } catch (e: Exception) {
+                finish(error = e.message ?: "PDF hazırlığı başlatılamadı.")
             }
-            renderer.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
         }
     }
 
