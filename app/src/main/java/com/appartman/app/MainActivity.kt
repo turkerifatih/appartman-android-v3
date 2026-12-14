@@ -364,7 +364,7 @@ class MainActivity : ComponentActivity() {
                     document.writeTo(output)
                 }
                 backupManager.openFile(uri, "application/pdf", title)
-                val result = JSONObject().put("saved", true).put("opened", true).put("folder", folderName).put("fileName", safeName).put("bytes", bytes.size)
+                val result = JSONObject().put("saved", true).put("opened", true).put("folder", folderName).put("fileName", safeName)
                 windowResolve(JSONObject.quote(id), result.toString(), "null")
             } catch (e: Exception) {
                 android.util.Log.e("APPartmanPDF", "Gider belgesi PDF oluşturma/kayıt başarısız", e)
