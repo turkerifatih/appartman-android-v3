@@ -5,6 +5,9 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.graphics.Color
+import android.graphics.pdf.PdfDocument
+import android.view.View
 import android.webkit.ConsoleMessage
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
@@ -139,6 +142,59 @@ class MainActivity : ComponentActivity() {
         val headMatch = Regex("(?i)<head[^>]*>").find(source)
         val injected = if (headMatch != null) source.replaceRange(headMatch.range, headMatch.value + facade) else facade + source
         webView.loadDataWithBaseURL("file:///android_asset/index.html", injected, "text/html", "UTF-8", null)
+    }
+
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String) {
+        runOnUiThread {
+            val renderer = WebView(this)
+            renderer.settings.javaScriptEnabled = false
+            renderer.setBackgroundColor(Color.WHITE)
+            val safeSvg = svg.replace(Regex("(?i)<script[\\s\\S]*?</script>"), "")
+            val html = """<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>html,body{margin:0;padding:0;background:#fff;width:100%;}svg{display:block;width:100%;height:auto;}</style></head><body>$safeSvg</body></html>"""
+            renderer.webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    renderer.post {
+                        try {
+                            val widthPx = 794
+                            renderer.measure(View.MeasureSpec.makeMeasureSpec(widthPx, View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED))
+                            val contentHeight = renderer.contentHeight.coerceAtLeast(renderer.measuredHeight).coerceAtLeast(100)
+                            val heightPx = (contentHeight * renderer.scale).toInt().coerceAtLeast(100)
+                            renderer.layout(0, 0, widthPx, heightPx)
+                            val pdf = PdfDocument()
+                            val pageWidth = 595
+                            val pageHeight = 842
+                            val scale = pageWidth.toFloat() / widthPx.toFloat()
+                            val pageContentHeight = (pageHeight / scale).toInt()
+                            val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceAtLeast(1)
+                            for (index in 0 until pageCount) {
+                                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
+                                page.canvas.drawColor(Color.WHITE)
+                                page.canvas.save()
+                                page.canvas.scale(scale, scale)
+                                page.canvas.translate(0f, -(index * pageContentHeight).toFloat())
+                                renderer.draw(page.canvas)
+                                page.canvas.restore()
+                                pdf.finishPage(page)
+                            }
+                            val output = java.io.ByteArrayOutputStream()
+                            pdf.writeTo(output)
+                            pdf.close()
+                            val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').let { if (it.endsWith(".pdf", true)) it else it + ".pdf" }
+                            val bytes = output.toByteArray()
+                            backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
+                            val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
+                            renderer.destroy()
+                            backupManager.openFile(uri, "application/pdf", title)
+                            windowResolve(JSONObject.quote(id), "{\"saved\":true,\"opened\":true,\"fileName\":${JSONObject.quote(safeName)}}", "null")
+                        } catch (e: Exception) {
+                            renderer.destroy()
+                            windowResolve(JSONObject.quote(id), "null", JSONObject.quote(e.message ?: "PDF oluşturulamadı."))
+                        }
+                    }
+                }
+            }
+            renderer.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
+        }
     }
 
     internal fun windowResolve(idJs: String, valueJs: String, errorJs: String) {
