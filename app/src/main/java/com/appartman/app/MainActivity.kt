@@ -61,6 +61,10 @@ class MainActivity : ComponentActivity() {
             isHorizontalScrollBarEnabled = false
             overScrollMode = WebView.OVER_SCROLL_NEVER
             webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView?, url: String?) {
+                    super.onPageFinished(view, url)
+                    installNativeFacade()
+                }
                 override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                     val uri = request?.url ?: return false
                     val scheme = uri.scheme?.lowercase() ?: return false
@@ -144,6 +148,46 @@ class MainActivity : ComponentActivity() {
         val headMatch = Regex("(?i)<head[^>]*>").find(source)
         val injected = if (headMatch != null) source.replaceRange(headMatch.range, headMatch.value + facade) else facade + source
         webView.loadDataWithBaseURL("file:///android_asset/index.html", injected, "text/html", "UTF-8", null)
+    }
+
+    // Reinstall the JavaScript facade after the document is fully loaded.
+    private fun installNativeFacade() {
+        if (!::webView.isInitialized) return
+        val script = """
+            (function(){
+              const b=window.AppartmanBridge;
+              if(!b){console.error('APPartman: AppartmanBridge Android arayüzü bulunamadı.');return;}
+              let seq=window.__apv3Seq||0;
+              const pending=window.__apv3Pending||(window.__apv3Pending={});
+              const call=(method,...args)=>new Promise((resolve,reject)=>{
+                const id='apv3_'+(++seq);window.__apv3Seq=seq;pending[id]={resolve,reject};
+                try{b[method](id,...args)}catch(e){delete pending[id];reject(e)}
+              });
+              window.__APPartmanNativeResolve=(id,value,error)=>{
+                const p=pending[id];if(!p)return;delete pending[id];
+                error?p.reject(new Error(error)):p.resolve(value);
+              };
+              window.AppartmanBackup={
+                isAndroid:true,
+                hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
+                chooseBackupFolder:()=>call('chooseBackupFolder'),
+                saveBackup:(j,n)=>call('saveBackup',j,n),
+                publishBackup:(j,n)=>call('publishBackup',j,n),
+                listBackups:()=>call('listBackups'),
+                readBackup:n=>call('readBackup',n),
+                saveReceipt:(d,n)=>call('saveReceipt',d,n),
+                shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
+                openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
+                copyText:t=>call('copyText',t),
+                saveSvgPdfAndOpen:(svg,n,t)=>call('saveSvgPdfAndOpen',svg,n,t)
+              };
+              const pdfExport=(svg,n,t)=>call('saveSvgPdfAndOpen',svg,n,t);
+              window.__APPartmanPdfExport=pdfExport;
+              window.AppartmanNative={exitApp:()=>b.exitApp(),saveSvgPdfAndOpen:pdfExport};
+              console.info('APPartman: Android köprüsü yüklendi; PDF=',typeof window.AppartmanBackup.saveSvgPdfAndOpen);
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
     }
 
     internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String) {
