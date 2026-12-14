@@ -39,7 +39,6 @@ class BackupManager(private val context: Context) {
         val tempName = safe(".$targetName.tmp-$token")
         val backupName = safe(".$targetName.bak-$token")
         val temp = dir.createFile(mime, tempName) ?: error("Geçici dosya oluşturulamadı: $targetName")
-        var previous: DocumentFile? = null
         var previousMoved = false
         try {
             val stream = context.contentResolver.openOutputStream(temp.uri, "w")
@@ -55,20 +54,21 @@ class BackupManager(private val context: Context) {
             counting.use { output -> writer(output); output.flush() }
             require(bytesWritten > 0L) { "Yeni dosya boş yazıldı: $targetName" }
 
-            previous = dir.findFile(targetName)?.takeIf { it.isFile }
+            val previous = dir.findFile(targetName)?.takeIf { it.isFile }
             if (previous != null) {
-                check(previous!!.renameTo(backupName)) { "Eski dosya güvenli biçimde yedeklenemedi: $targetName" }
+                check(previous.renameTo(backupName)) { "Eski dosya güvenli biçimde yedeklenemedi: $targetName" }
                 previousMoved = true
+                check(dir.findFile(backupName)?.isFile == true) { "Eski dosyanın geçici yedeği doğrulanamadı: $targetName" }
             }
             check(temp.renameTo(targetName)) { "Yeni dosya adına geçirilemedi: $targetName" }
             val finalFile = dir.findFile(targetName)?.takeIf { it.isFile }
                 ?: error("Kaydedilen dosya doğrulanamadı: $targetName")
-            if (previousMoved) previous?.delete()
+            if (previousMoved) dir.findFile(backupName)?.delete()
             return finalFile.uri
         } catch (error: Exception) {
             try { temp.delete() } catch (_: Exception) {}
             if (previousMoved && dir.findFile(targetName) == null) {
-                try { previous?.renameTo(targetName) } catch (_: Exception) {}
+                try { dir.findFile(backupName)?.renameTo(targetName) } catch (_: Exception) {}
             }
             throw error
         }
