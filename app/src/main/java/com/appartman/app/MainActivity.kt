@@ -361,23 +361,25 @@ class MainActivity : ComponentActivity() {
                 val comma = dataUrl.indexOf(',')
                 require(dataUrl.startsWith("data:image/") && comma > 0) { "Gider belgesi görsel verisi geçersiz." }
                 val raw = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
-                bitmap = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: error("Gider belgesi görseli okunamadı.")
+                val image = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: error("Gider belgesi görseli okunamadı.")
+                bitmap = image
                 val pageWidth = 595
                 val pageHeight = 842
                 val margin = 24f
-                val scale = minOf((pageWidth - margin * 2) / bitmap.width.toFloat(), (pageHeight - margin * 2) / bitmap.height.toFloat())
-                val drawWidth = bitmap.width * scale
-                val drawHeight = bitmap.height * scale
+                val scale = minOf((pageWidth - margin * 2) / image.width.toFloat(), (pageHeight - margin * 2) / image.height.toFloat())
+                val drawWidth = image.width * scale
+                val drawHeight = image.height * scale
                 val left = (pageWidth - drawWidth) / 2f
                 val top = (pageHeight - drawHeight) / 2f
-                pdf = PdfDocument()
-                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                val document = PdfDocument()
+                pdf = document
+                val page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
                 page.canvas.drawColor(Color.WHITE)
                 val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
-                page.canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
-                pdf.finishPage(page)
+                page.canvas.drawBitmap(image, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
+                document.finishPage(page)
                 val output = java.io.ByteArrayOutputStream()
-                pdf.writeTo(output)
+                document.writeTo(output)
                 val bytes = output.toByteArray()
                 require(bytes.size > 500) { "Gider belgesi PDF dosyası boş oluşturuldu." }
                 val rawName = fileName.substringAfterLast('/').substringAfterLast('\\')
