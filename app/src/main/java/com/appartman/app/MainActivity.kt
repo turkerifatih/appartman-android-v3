@@ -145,9 +145,10 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t)=>call('saveSvgPdfAndOpen',s,n,t)
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f),
+                saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
-              const pdfExport=(s,n,t)=>call('saveSvgPdfAndOpen',s,n,t);
+              const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
               window.__APPartmanPdfExport=pdfExport;
               window.AppartmanNative={exitApp:()=>b.exitApp(),saveSvgPdfAndOpen:pdfExport};
             })();
@@ -188,11 +189,47 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t)=>call('saveSvgPdfAndOpen',svg,n,t)
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f),
+                saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
-              const pdfExport=(svg,n,t)=>call('saveSvgPdfAndOpen',svg,n,t);
+              const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
               window.__APPartmanPdfExport=pdfExport;
               window.AppartmanNative={exitApp:()=>b.exitApp(),saveSvgPdfAndOpen:pdfExport};
+              if(typeof window.showUnitReportImage==='function'&&!window.__apv3SummaryPdfWrapped){
+                window.__apv3SummaryPdfWrapped=true;
+                window.showUnitReportImage=async function(svg,fileName,title){
+                  if(typeof window.requireAndroidFileAccess==='function' && !(await window.requireAndroidFileAccess())) return;
+                  try{
+                    const pdfName=String(fileName||'Hesap_Ozeti').replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
+                    const result=await window.AppartmanBackup.saveSvgPdfAndOpen(String(svg),pdfName,title||'Bağımsız Bölüm Hesap Özeti','Belgeler');
+                    if(!result || !result.saved) throw new Error('Hesap özeti PDF olarak kaydedilemedi.');
+                    if(typeof window.appToast==='function') window.appToast(pdfName+' Belgeler klasörüne kaydedildi.');
+                  }catch(e){if(typeof window.appAlert==='function')window.appAlert(e.message||'Hesap özeti PDF oluşturulamadı.');}
+                };
+              }
+              if(typeof window.generateFileDocumentConfirmed==='function'&&!window.__apv3ExpensePdfWrapped){
+                window.__apv3ExpensePdfWrapped=true;
+                const originalExpenseDocument=window.generateFileDocumentConfirmed;
+                window.generateFileDocumentConfirmed=async function(id,isAuto,previewOnly){
+                  const result=await originalExpenseDocument.apply(this,arguments);
+                  try{
+                    const tx=allTx().find(y=>String(y.id)===String(id));
+                    if(!tx || tx.type!=='gider') return result;
+                    const real=S.tx.find(y=>String(y.id)===String(id)) || S.pays.find(y=>String(y.id)===String(id));
+                    if(!real) throw new Error('Gider işlem kaydı bulunamadı.');
+                    let dataUrl=real.receiptImageData;
+                    if(!dataUrl && typeof window.__APPartmanReadDocument==='function') dataUrl=await window.__APPartmanReadDocument(real,'receiptImageData');
+                    if(!dataUrl) throw new Error('Gider belgesi görseli arşivden okunamadı.');
+                    document.getElementById('receiptPreviewOverlay')?.remove();
+                    const no=real.receiptDocNo||real.docNo||('Gider_'+id);
+                    const pdfName=String(no).replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
+                    const saved=await window.AppartmanBackup.saveImagePdfAndOpen(dataUrl,pdfName,'Gider Belgesi · '+no,'Makbuzlar');
+                    if(!saved || !saved.saved) throw new Error('Gider belgesi PDF olarak Makbuzlar klasörüne kaydedilemedi.');
+                    if(typeof window.appToast==='function') window.appToast(pdfName+' Makbuzlar klasörüne kaydedildi.');
+                  }catch(e){if(typeof window.appAlert==='function')window.appAlert(e.message||'Gider belgesi PDF oluşturulamadı.');}
+                  return result;
+                };
+              }
               console.info('APPartman: Android köprüsü yüklendi; PDF=',typeof window.AppartmanBackup.saveSvgPdfAndOpen);
             })();
         """.trimIndent()
