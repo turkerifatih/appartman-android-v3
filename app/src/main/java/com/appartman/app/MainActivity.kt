@@ -199,7 +199,7 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript(script, null)
     }
 
-    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String) {
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Belgeler") {
         runOnUiThread {
             val renderer = WebView(this)
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -290,8 +290,7 @@ class MainActivity : ComponentActivity() {
                                                         val bytes = output.toByteArray()
                                                         require(bytes.size > 500) { "PDF dosyası boş oluşturuldu." }
                                                         val safeName = fileName.substringAfterLast('/').substringAfterLast('\\').let { if (it.endsWith(".pdf", true)) it else "$it.pdf" }
-                                                        backupManager.writePublicFile("Belgeler", safeName, "application/pdf", bytes)
-                                                        val uri = backupManager.writeShareCache(safeName, bytes, "application/pdf")
+                                                        val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf", bytes)
                                                         var opened = false
                                                         try { backupManager.openFile(uri, "application/pdf", title); opened = true }
                                                         catch (openError: Exception) { android.util.Log.w("APPartmanPDF", "PDF kaydedildi ancak açılamadı", openError) }
@@ -315,6 +314,48 @@ class MainActivity : ComponentActivity() {
                 }
                 renderer.loadDataWithBaseURL("file:///android_asset/", html, "text/html", "UTF-8", null)
             } catch (e: Exception) { finish(error = e.message ?: "PDF hazırlığı başlatılamadı.") }
+        }
+    }
+    internal fun createPdfFromImage(id: String, dataUrl: String, fileName: String, title: String, folderName: String = "Makbuzlar") {
+        runOnUiThread {
+            var bitmap: android.graphics.Bitmap? = null
+            var pdf: PdfDocument? = null
+            try {
+                val comma = dataUrl.indexOf(',')
+                require(dataUrl.startsWith("data:image/") && comma > 0) { "Gider belgesi görsel verisi geçersiz." }
+                val raw = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+                bitmap = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: error("Gider belgesi görseli okunamadı.")
+                val pageWidth = 595
+                val pageHeight = 842
+                val margin = 24f
+                val scale = minOf((pageWidth - margin * 2) / bitmap.width.toFloat(), (pageHeight - margin * 2) / bitmap.height.toFloat())
+                val drawWidth = bitmap.width * scale
+                val drawHeight = bitmap.height * scale
+                val left = (pageWidth - drawWidth) / 2f
+                val top = (pageHeight - drawHeight) / 2f
+                pdf = PdfDocument()
+                val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create())
+                page.canvas.drawColor(Color.WHITE)
+                val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG or android.graphics.Paint.FILTER_BITMAP_FLAG)
+                page.canvas.drawBitmap(bitmap, null, android.graphics.RectF(left, top, left + drawWidth, top + drawHeight), paint)
+                pdf.finishPage(page)
+                val output = java.io.ByteArrayOutputStream()
+                pdf.writeTo(output)
+                val bytes = output.toByteArray()
+                require(bytes.size > 500) { "Gider belgesi PDF dosyası boş oluşturuldu." }
+                val rawName = fileName.substringAfterLast('/').substringAfterLast('\\')
+                val safeName = if (rawName.endsWith(".pdf", true)) rawName else rawName + ".pdf"
+                val uri = backupManager.writePublicFile(folderName, safeName, "application/pdf", bytes)
+                backupManager.openFile(uri, "application/pdf", title)
+                val result = JSONObject().put("saved", true).put("opened", true).put("folder", folderName).put("fileName", safeName).put("bytes", bytes.size)
+                windowResolve(JSONObject.quote(id), result.toString(), "null")
+            } catch (e: Exception) {
+                android.util.Log.e("APPartmanPDF", "Gider belgesi PDF oluşturma/kayıt başarısız", e)
+                windowResolve(JSONObject.quote(id), "null", JSONObject.quote(e.message ?: "Gider belgesi PDF oluşturulamadı."))
+            } finally {
+                try { pdf?.close() } catch (_: Exception) {}
+                try { bitmap?.recycle() } catch (_: Exception) {}
+            }
         }
     }
     internal fun windowResolve(idJs: String, valueJs: String, errorJs: String) {
