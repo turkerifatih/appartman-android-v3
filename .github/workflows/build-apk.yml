@@ -1,8 +1,8 @@
-name: APPartman Android TEST APK
+name: APPartman Android 3.1.1 TEST APK
 
 on:
   push:
-    branches: [ "main", "3.1.0" ]
+    branches: [ "3.1.1" ]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug TEST APK
+    name: Build APPartman 3.1.1
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -27,13 +27,38 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build debug TEST APK
         run: gradle --no-daemon assembleDebug
 
-      - name: Upload TEST APK
+      - name: Upload debug TEST APK
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.1.0-TEST
+          name: APPartman-3.1.1-TEST-debug
           path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Prepare release signing key
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/appartman-release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/appartman-release.jks" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Upload signed release APK
+        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: APPartman-3.1.1-release-signed
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
           retention-days: 14

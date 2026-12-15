@@ -1,5 +1,8 @@
 plugins { id("com.android.application"); id("org.jetbrains.kotlin.android") }
 
+val signingStore = System.getenv("ANDROID_KEYSTORE_PATH")
+val signingReady = !signingStore.isNullOrBlank()
+
 android {
     namespace = "com.appartman.app"
     compileSdk = 35
@@ -7,8 +10,18 @@ android {
         applicationId = "com.appartman.app"
         minSdk = 23
         targetSdk = 35
-        versionCode = 31000
-        versionName = "3.1.0"
+        versionCode = 31100
+        versionName = "3.1.1"
+    }
+    if (signingReady) {
+        signingConfigs {
+            create("release") {
+                storeFile = file(signingStore!!)
+                storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
@@ -18,6 +31,7 @@ android {
         }
         release {
             isMinifyEnabled = false
+            if (signingReady) signingConfig = signingConfigs.getByName("release")
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
