@@ -2939,39 +2939,64 @@ function apPrincipalUndoBlocked(payment){
  const key=apFeeCardKey(debt.sourceId,payment.u,debt.m,acc);
  return apFeeEvents().some(e=>e.key===key&&e.type==='payment'&&!e.reversedAt&&num(e.amount)>0.009);
 }
+function apPaymentAllocationGroup(payment){
+ if(!payment)return [];
+ const all=Array.isArray(S.pays)?S.pays:[];
+ if(payment.allocationId){
+  return all.filter(x=>String(x.allocationId)===String(payment.allocationId));
+ }
+ // Eski yedeklerde allocationId yoktur. 3.1.0 öncesi dağıtım kayıtları
+ // aynı t/u/acc/d değerleriyle birlikte yazıldığı için bu imza ile gruplanır.
+ const legacy=all.filter(x=>!x.allocationId&&String(x.t||'')===String(payment.t||'')&&String(x.u)===String(payment.u)&&String(x.acc||'Genel Gider')===String(payment.acc||'Genel Gider')&&String(x.d||'')===String(payment.d||''));
+ return legacy.length>1?legacy:[payment];
+}
 function reversePayment(id){
  const p=S.pays.find(x=>String(x.id)===String(id)&&!x.reversedAt);
  if(!p){cl();R();return}
- // Bağlı tazminattan kısmi veya tam tahsilat varsa anapara tahsilatı geri alınamaz.
- const linkedDebt=p.targetId?borcRecords().find(d=>String(d.id)===String(p.targetId)):null;
- if(apPrincipalUndoBlocked(p)){appAlert('Bu ana borca bağlı gecikme tazminatından tahsilat yapılmış. Önce tazminat tahsilatı geri alınmalıdır; ardından ana borç tahsilatı geri alınabilir.');return;}
- if(linkedDebt){
-  const linkedAcc=linkedDebt.acc==='Aidat'?'Genel Gider':linkedDebt.acc;
-  const feeKey=apFeeCardKey(linkedDebt.sourceId,p.u,linkedDebt.m,linkedAcc);
-  const linkedCard=apFeeCardFor(feeKey);
-  if(linkedCard&&linkedCard.status==='frozen'&&linkedCard.freezeReason==='principal-settled'){
-   linkedCard.status='active';delete linkedCard.freezeReason;delete linkedCard.frozenAt;delete linkedCard.principalSettledAt;
-  }
+ const group=apPaymentAllocationGroup(p);
+ const activePays=group.filter(x=>!x.reversedAt);
+ const allocationId=p.allocationId||'';
+ const groupFees=allocationId?apFeeEvents().filter(x=>String(x.allocationId||'')===String(allocationId)&&!x.reversedAt):[];
+ // Dağıtımın herhangi bir anapara parçasına bağlı tazminat tahsilatı varsa
+ // önce o tazminat geri alınmalıdır; grubun hiçbir parçası yarım bırakılamaz.
+ if(activePays.some(apPrincipalUndoBlocked)){
+  appAlert('Bu tahsilat dağıtımındaki ana borçlardan birine bağlı gecikme tazminatı tahsil edilmiş. Önce ilgili tazminat tahsilatını geri alın; ardından dağıtımın tamamını geri alabilirsiniz.');
+  return;
  }
- // Kaydı fiziksel olarak silmek yerine iptal zamanını işaretliyoruz.
- // Aktif tahsilat hesaplamaları, raporlar ve hesap hareketleri reversedAt olanları dışarıda bırakır.
- const previous=p.reversedAt;
- p.reversedAt=Date.now();
- p.reversalReason='Kullanıcı tarafından işlemi geri al';logAudit('Tahsilat iptal',`Daire ${unitNoOf(p.u)} · ${p.acc||'Genel Gider'} · ${TL(p.a)}`);
+ const linkedCards=[];
+ activePays.forEach(item=>{
+  if(!item.targetId)return;
+  const debt=borcRecords().find(d=>String(d.id)===String(item.targetId));if(!debt)return;
+  const acc=debt.acc==='Aidat'?'Genel Gider':debt.acc;
+  const card=apFeeCardFor(apFeeCardKey(debt.sourceId,item.u,debt.m,acc));
+  if(card&&card.status==='frozen'&&card.freezeReason==='principal-settled'&&!linkedCards.includes(card))linkedCards.push(card);
+ });
+ const stamp=Date.now(),oldAudit=(S.audit||[]).slice();
+ linkedCards.forEach(card=>{card.status='active';delete card.freezeReason;delete card.frozenAt;delete card.principalSettledAt;});
+ activePays.forEach(item=>{item.reversedAt=stamp;item.reversalReason='Tahsilat dağıtımı birlikte geri alındı';});
+ groupFees.forEach(apReverseFeeEvent);
+ const total=r2(sum(activePays.map(x=>num(x.a))));
+ logAudit('Tahsilat dağıtımı iptal',`Daire ${unitNoOf(p.u)} · ${activePays.length} kayıt · ${TL(total)}`);
  if(save()===false){
-  if(previous===undefined)delete p.reversedAt;else p.reversedAt=previous;
-  delete p.reversalReason;
-  appAlert('Tahsilat geri alınamadı. Kayıt saklanamadı; lütfen yeniden deneyin.');
+  activePays.forEach(item=>{delete item.reversedAt;delete item.reversalReason;});
+  groupFees.forEach(apReapplyFeeEvent);
+  S.audit=oldAudit;
+  appAlert('Tahsilat dağıtımı geri alınamadı. Kayıt saklanamadı; lütfen yeniden deneyin.');
   return;
  }
  cl();location.reload();
- appToast('Tahsilat işlemi geri alındı.','Geri al',()=>{
-  const q=S.pays.find(x=>String(x.id)===String(id));
-  if(!q||!q.reversedAt)return;
-  const rt=q.reversedAt,rr=q.reversalReason;
-  delete q.reversedAt;delete q.reversalReason;
-  logAudit('Tahsilat geri alma iptal',`Daire ${unitNoOf(q.u)} · ${q.acc||'Genel Gider'} · ${TL(q.a)}`);
-  if(save()===false){q.reversedAt=rt;q.reversalReason=rr;appToast('Geri alma kaydedilemedi.');return;}
+ appToast('Tahsilat dağıtımının tamamı geri alındı.','Geri al',()=>{
+  const current=apPaymentAllocationGroup(p).filter(x=>x.reversedAt);
+  if(!current.length)return;
+  const previous=current.map(x=>({item:x,at:x.reversedAt,reason:x.reversalReason}));
+  current.forEach(x=>{delete x.reversedAt;delete x.reversalReason;});
+  groupFees.forEach(apReapplyFeeEvent);
+  logAudit('Tahsilat dağıtımı geri alma iptal',`Daire ${unitNoOf(p.u)} · ${TL(total)}`);
+  if(save()===false){
+   previous.forEach(x=>{x.item.reversedAt=x.at;x.item.reversalReason=x.reason;});
+   groupFees.forEach(apReverseFeeEvent);
+   appToast('Geri alma kaydedilemedi.');return;
+  }
   location.reload();
  });
 }
@@ -5988,12 +6013,12 @@ function payConfirmAmount(){
  const allocation=apBuildCollectionAllocation(unit,payAcc,amount,name,date);
  const summary=allocation.steps.map(x=>x.kind==='principal'?`Ana borç ${x.debt.m}: ${TL(x.amount)}`:`↳ Tazminat ${x.fee.m}: ${TL(x.amount)}`).join('\n')||'Açık borç bulunamadı.';
  openAppConfirm('Tahsilatı onaylayın',`Daire ${unit.no||'—'} · ${payAcc}\nToplam ${TL(amount)}\n\n${summary}${allocation.unallocated>0?`\nAvans/bakiye: ${TL(allocation.unallocated)}`:''}\nTahsilat tarihi: ${fileDate(date)}`,()=>{
-  const pays=[],fees=[];
+  const pays=[],fees=[],allocationId=uidn(),allocationTime=Date.now();
   allocation.steps.forEach(step=>{
-   if(step.kind==='principal')pays.push({id:uidn(),t:Date.now(),u:unit.id,acc:payAcc,a:step.amount,d:date,targetId:step.debt.id,...(NAMED_ACCS.includes(payAcc)?{name}:{})});
-   else fees.push(apFeeRecordEvent(unit,step.fee,'payment',step.amount,date));
+   if(step.kind==='principal')pays.push({id:uidn(),allocationId,t:allocationTime,u:unit.id,acc:payAcc,a:step.amount,d:date,targetId:step.debt.id,...(NAMED_ACCS.includes(payAcc)?{name}:{})});
+   else fees.push(apFeeRecordEvent(unit,step.fee,'payment',step.amount,date,{allocationId}));
   });
-  if(allocation.unallocated>0.009)pays.push({id:uidn(),t:Date.now(),u:unit.id,acc:payAcc,a:allocation.unallocated,d:date,...(NAMED_ACCS.includes(payAcc)?{name}:{})});
+  if(allocation.unallocated>0.009)pays.push({id:uidn(),allocationId,t:allocationTime,u:unit.id,acc:payAcc,a:allocation.unallocated,d:date,...(NAMED_ACCS.includes(payAcc)?{name}:{})});
   S.pays.push(...pays);
   const feeRecalc=apRecalculateFeeCardsAfterAllocation(unit,payAcc,date,allocation);
   logAudit('Tahsilat dağıtımı',`${TL(amount)} · ${pays.length} ana borç/bakiye · ${fees.length} tazminat`);
