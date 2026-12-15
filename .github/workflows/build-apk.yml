@@ -2,7 +2,7 @@ name: APPartman Android TEST APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "3.1.0" ]
   workflow_dispatch:
 
 permissions:
@@ -33,7 +33,7 @@ jobs:
       - name: Upload TEST APK
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.0.0-TEST
+          name: APPartman-3.1.0-TEST
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
