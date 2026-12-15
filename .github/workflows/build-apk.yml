@@ -1,8 +1,8 @@
-name: APPartman Android TEST APK
+name: APPartman 3.2.0 TEST APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "3.2.0" ]
   workflow_dispatch:
 
 permissions:
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   build:
-    name: Build debug TEST APK
+    name: Build APPartman 3.2.0 TEST APK
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
@@ -27,13 +27,13 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
+      - name: Build TEST APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload TEST APK
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.0.0-TEST
+          name: APPartman-3.2.0-TEST
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14

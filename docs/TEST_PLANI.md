@@ -1,36 +1,32 @@
-# APPartman V3 – ilk Android test planı
+# APPartman 3.2.0 TEST – kontrol listesi
 
-## Açılış ve WebView
-- [ ] Debug APK eski uygulamayı değiştirmeden kuruluyor.
-- [ ] APPartman 2.4.4 HTML açılıyor; boş ekran yok.
-- [ ] Durum/gezinti çubukları çakışmıyor.
-- [ ] Arka plana alıp dönünce ekran korunuyor.
+## Kurulum ve arayüz
+- [ ] TEST APK kuruluyor ve açılıyor.
+- [ ] Resmî APPartman simgesi doğru görünüyor.
+- [ ] Ana ekran, menüler, geri düğmesi ve alt gezinme çalışıyor.
+- [ ] Farklı ekran boyutlarında taşma ve hizalama sorunu yok.
 
-## Geri tuşu
-- [ ] Alt sayfada önceki ekrana dönüyor.
-- [ ] Modal önce kapanıyor.
-- [ ] Ana ekranda ilk basış uyarı, 2 saniye içinde ikinci basış çıkış.
+## İşlevler
+- [ ] Bağımsız bölüm ve sakin kayıtları.
+- [ ] Borçlandırma ve otomatik borçlandırma.
+- [ ] Tahsilat, gelir-gider ve bakiye hesapları.
+- [ ] Gecikme tazminatı hesapları ve özet penceresi.
+- [ ] Raporlar ve hesap özetleri.
 
-## Klasör izni
-- [ ] Dosya işlemi gerektiğinde klasör seçicisi açılıyor.
-- [ ] Kullanıcı `APPartman` klasörünü seçebiliyor.
-- [ ] İzin uygulama yeniden açıldığında korunuyor.
-- [ ] İzin iptalinde çökme olmuyor.
+## Dosya ve yedek
+- [ ] Klasör seçimi ve izinlerin kalıcılığı.
+- [ ] Yedek oluşturma ve geri yükleme.
+- [ ] Makbuzlar doğru klasöre kaydediliyor.
+- [ ] Bağımsız bölüm hesap özeti PDF olarak Döküm klasörüne kaydediliyor.
+- [ ] PDF ve görsel çıktılarının türü/hedef klasörü doğru.
 
-## Yedek ve makbuz
-- [ ] Özel kurtarma yedeği oluşturuluyor.
-- [ ] `APPartman/Yedekler` içine dışa aktarılıyor.
-- [ ] Yedek listeleniyor ve okunuyor.
-- [ ] `APPartman/Makbuzlar` içine makbuz yazılıyor.
+## Android entegrasyonu
+- [ ] Dosya seçici ve paylaşım ekranı.
+- [ ] İzole test çalışma alanı.
+- [ ] Uygulama arka plana alınıp geri getirildiğinde durum korunuyor.
+- [ ] Android geri tuşu sayfa hiyerarşisini izliyor.
 
-## Belge / paylaşım
-- [ ] PDF/görsel dosya seçiciyle ekleniyor.
-- [ ] Belge yerel görüntüleyicide açılıyor.
-- [ ] Android paylaşım ekranı açılıyor.
-- [ ] İzin iptali anlaşılır hata veriyor.
-
-## Bekleyen
-- [ ] Native PDF üretimi.
-- [ ] Harici belge deposu ve yedek içi belge paketleme.
-- [ ] Eski yedeklerden veri göçü.
-- [ ] Release imzası ve AAB.
+## Yayın öncesi
+- [ ] Kritik/yüksek öncelikli hata kalmadı.
+- [ ] TEST sonuçları kaydedildi.
+- [ ] Release imzası ve sertifika parmak izi ayrıca doğrulandı.

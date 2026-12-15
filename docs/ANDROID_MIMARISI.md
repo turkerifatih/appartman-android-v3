@@ -1,24 +1,23 @@
-# APPartman V3 – Android mimarisi
+# APPartman 3.2.0 – Android mimarisi
 
-## İlkeler
-- Yerel HTML yalnızca `file:///android_asset/index.html` üzerinden açılır.
-- JavaScript köprüsü dar kapsamlıdır; genel dosya sistemi erişimi vermez.
-- Kullanıcı klasör erişimini Storage Access Framework (SAF) üzerinden verir.
-- Özel kurtarma yedekleri `filesDir/recovery-backups` altında tutulur.
-- Kullanıcıya görünen dosyalar seçilen `APPartman/Yedekler` ve `APPartman/Makbuzlar` altında tutulur.
-- Debug ve release applicationId ayrıdır.
+## Uygulama kimliği
+- Application ID: `com.appartman.app`
+- TEST Application ID: `com.appartman.app.v3test`
+- Version name: `3.2.0`
+- Version code: `32000`
+- Minimum Android: API 23
+- Compile / Target SDK: 35
+- JDK: 17
 
-## JavaScript API
-| API | Durum |
-|---|---|
-| `isAndroid`, `hasBackupFolderAccess`, `chooseBackupFolder` | İskelet hazır |
-| `saveBackup`, `publishBackup`, `listBackups`, `readBackup` | Temel JSON yedek işlemleri |
-| `saveReceipt` | SAF makbuz yazımı |
-| `shareDataUrl`, `openDocumentAndView`, `copyText` | Temel yerel entegrasyon |
-| `saveSvgPdfAndOpen` | Bilinçli olarak beklemede |
+## Uygulama bileşenleri
+- HTML arayüzü: `app/src/main/assets/index.html`
+- Android Activity: `MainActivity.kt`
+- JavaScript köprüsü: `AppBridge.kt`
+- Dosya ve yedek yönetimi: `BackupManager.kt`
+- Uygulama simgeleri: `app/src/main/res/mipmap-nodpi/`
 
-## Eksik belge deposu entegrasyonu
-HTML'nin çağırabildiği `__APPartmanExternalizeDocuments`, `__APPartmanReadDocument`, `__APPartmanCreateBackupDocuments`, `__APPartmanRestoreBackupDocuments` fonksiyonları henüz native katmana bağlanmamıştır. Büyük belgeli yedekler için bu entegrasyon tamamlanmadan Android yedekleme sistemi tamamlanmış sayılmaz.
+## Test derlemesi
+`assembleDebug` komutu `com.appartman.app.v3test` kimliğine sahip, `3.2.0-TEST` etiketli APK üretir. Test paketi normal uygulama kimliğinden ayrıdır.
 
-## Geri tuşu
-Android geri tuşu `window.__appBack()` çağırır. HTML `1` döndürürse olayı işler; aksi halde Activity kapanır. Ana ekrandaki çift basış kuralı HTML'de kalır.
+## Güvenlik
+Keystore, imza parolaları ve yerel makine ayarları Git deposuna eklenmez. İmzalı dağıtım derlemesi ayrı bir işlem olarak yapılandırılmalıdır.
