@@ -62,7 +62,7 @@
 
 <style id="ap-system-test-16">.ap-system-summary{grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0;display:grid}.ap-system-summary>div{text-align:center;background:#17263a;border:1px solid #354861;border-radius:12px;padding:10px}.ap-system-summary b{font-size:23px;display:block}.ap-system-summary small,.ap-system-result small{color:#aeb9ca;margin-top:3px;font-size:12px;display:block}.ap-system-progress{background:#101b2d;border-radius:20px;height:7px;margin:8px 0 12px;overflow:hidden}.ap-system-progress i{background:#28c784;border-radius:20px;height:100%;display:block}.ap-system-results{gap:7px;max-height:360px;margin:10px 0;display:grid;overflow:auto}.ap-system-result{background:#17263a;border:1px solid #314158;border-radius:10px;align-items:flex-start;gap:9px;padding:9px;display:flex}.ap-system-result b{font-size:13px}.ap-system-dot{border-radius:50%;flex:none;place-items:center;width:22px;height:22px;font-weight:800;display:grid}.ap-system-dot.pass{color:#7df0bd;background:#155b46}.ap-system-dot.fail{color:#ffb4bd;background:#6a2632}.ap-system-dot.skip{color:#c5cfdd;background:#35445a}.ap-system-foot{color:#aeb9ca;margin:10px 0;line-height:1.45;display:block}.ap-system-results+.ap-system-foot{margin-bottom:12px}</style>
 <style id="ap-2-4-0-date-guard">.ap-date-guard-status{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}.ap-date-guard-status>div{background:#17263a;border:1px solid #354861;border-radius:10px;padding:9px}.ap-date-guard-status span{display:block;color:#aeb9ca;font-size:11px;margin-bottom:4px}.ap-date-guard-status b{font-size:13px;overflow-wrap:anywhere}.ap-date-guard-status .trusted{color:#79e0b1}.ap-date-guard-status .blocked{color:#ff9aa5}.ap-date-guard-status p{grid-column:1/-1;color:#ffd18a;font-size:12px;line-height:1.4;margin:2px 0}.ap-test-card>button.b{width:100%;margin-top:9px;min-height:42px}.ap-test-card hr{border:0;border-top:1px solid #34465e;margin:13px 0}.ap-run-history{margin-top:10px}.ap-run-history-row{display:grid;grid-template-columns:auto 1fr auto;gap:7px;align-items:center;border-top:1px solid #34465e;padding:8px 0;font-size:11px}.ap-run-history-row span{color:#aeb9ca}.ap-run-history-row strong{white-space:nowrap;color:#79e0b1;font-size:11px}</style>
-<script>window.APPartmanBuild={versionName:'2.4.4',versionCode:24004,includeTests:true};</script>
+<script>window.APPartmanBuild={versionName:'3.1.0',versionCode:31000,includeTests:true};</script>
 <style id="test-3-7-archive-cards">
 .archive-unified-card{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:13px 14px;min-height:78px}
 .archive-unified-info{grid-column:1;min-width:0;display:flex;flex-direction:column;gap:3px}
@@ -1624,7 +1624,7 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const localISODate=()=>{if(window.__AP_TEST_DATE)return window.__AP_TEST_DATE;const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const cm=()=>localISODate().slice(0,7), td=()=>localISODate();
 
-/* APPartman 2.4.4 – cihaz tarihi bütünlüğü. */
+/* APPartman 3.1.0 – cihaz tarihi bütünlüğü. */
 const AP_DEVICE_DATE_GUARD_KEY='appartman.deviceDateGuard.v1';
 const AP_DEVICE_DATE_MAX_FORWARD_DAYS=31;
 function apRealDeviceDay(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
@@ -4482,7 +4482,7 @@ function renderAboutPage(){
      <span class="about-support-item"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .9a11.1 11.1 0 0 0-3.5 21.6c.6.1.8-.3.8-.6v-2.1c-3.2.7-3.9-1.4-3.9-1.4-.5-1.3-1.3-1.6-1.3-1.6-1-.7.1-.7.1-.7 1.1.1 1.7 1.1 1.7 1.1 1 .1.7 2.1 3.3 1.5.1-.7.4-1.2.7-1.5-2.5-.3-5.1-1.2-5.1-5.5 0-1.2.4-2.1 1.1-2.9-.1-.3-.5-1.4.1-2.9 0 0 .9-.3 3 1.1a10.3 10.3 0 0 1 5.5 0c2.1-1.4 3-1.1 3-1.1.6 1.5.2 2.6.1 2.9.7.8 1.1 1.7 1.1 2.9 0 4.3-2.6 5.2-5.1 5.5.4.3.8 1 .8 2v2.7c0 .3.2.7.8.6A11.1 11.1 0 0 0 12 .9z"/></svg>GitHub</span>
     </div>
    </div>
-   <div class="about-version">APPartman 2.4.4</div>
+   <div class="about-version">APPartman 3.1.0</div>
   </div>
  </section>`;
 }
@@ -5723,7 +5723,7 @@ function runComprehensiveSystemTest(){
  host.innerHTML=`<div class="ap-system-summary"><div><b>${passed}</b><small>Başarılı</small></div><div><b>${failed}</b><small>Hatalı</small></div><div><b>${skipped}</b><small>Atlandı</small></div></div><div class="ap-system-progress"><i style="width:${percent}%"></i></div><div class="ap-system-results">${rows}</div><small class="ap-system-foot">${total} kontrol · Salt-okunur tanılama · Gerçek kayıtlar değiştirilmedi. Başarılı sonuç, fonksiyonun tüm kullanıcı arayüzü senaryolarının eksiksiz test edildiği anlamına gelmez.</small><button class="b" type="button" onclick="copySystemTestReport()">Raporu Kopyala</button>`;
  window.__AP_SYSTEM_TEST_RESULTS=results;
 }
-function copySystemTestReport(){const a=window.__AP_SYSTEM_TEST_RESULTS||[];const txt='APPartman 2.4.4 – HTML Son Güvenlik Kontrolleri Raporu\n'+a.map(x=>(x.status==='pass'?'BAŞARILI':x.status==='fail'?'HATALI':'ATLANDI')+' | '+x.name+' | '+x.detail).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>appToast('Test raporu kopyalandı.')).catch(()=>appAlert(txt));else appAlert(txt)}
+function copySystemTestReport(){const a=window.__AP_SYSTEM_TEST_RESULTS||[];const txt='APPartman 3.1.0 – HTML Son Güvenlik Kontrolleri Raporu\n'+a.map(x=>(x.status==='pass'?'BAŞARILI':x.status==='fail'?'HATALI':'ATLANDI')+' | '+x.name+' | '+x.detail).join('\n');if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(txt).then(()=>appToast('Test raporu kopyalandı.')).catch(()=>appAlert(txt));else appAlert(txt)}
 
 function runAppConfirmTest(){openAppConfirm('Onay penceresi testi','Bu pencere diğer tüm pencerelerin üzerinde görünmelidir. Katman testi başarılı mı?',()=>appToast('Onay penceresi testi tamamlandı.'))}
 function applyAppTestDate(){const v=document.getElementById('apTestDate')?.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){appAlert('Lütfen geçerli bir test tarihi seçin.');return}const dt=new Date(v+'T12:00:00');if(Number.isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==v){appAlert('Lütfen geçerli bir test tarihi seçin.');return}window.__AP_TEST_DATE=v;cl();R();appToast('Sanal tarih etkin: '+v+' · Canlı mali kayıtlar korunur. Test Merkezi içindeki izole simülasyonu kullanın.');}
