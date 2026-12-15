@@ -3,8 +3,8 @@
 Temiz Android/WebView başlangıç projesi. Eski Android kaynak kodu taşınmamıştır.
 
 - HTML başlangıç kaynağı: APPartman 2.4.4 TEST (byte-for-byte kopya)
-- Android versionName: `3.0.0`
-- Android versionCode: `30000`
+- Android versionName: `3.1.1`
+- Android versionCode: `31100`
 - Debug applicationId: `com.appartman.app.v3test`
 - Release applicationId: `com.appartman.app` (eski V2 uygulamasından bağımsız paket kimliği)
 
