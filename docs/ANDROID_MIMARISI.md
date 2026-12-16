@@ -21,3 +21,12 @@
 
 ## Güvenlik
 Keystore, imza parolaları ve yerel makine ayarları Git deposuna eklenmez. İmzalı dağıtım derlemesi ayrı bir işlem olarak yapılandırılmalıdır.
+
+## 3.2.0 DEV – belge depolama düzeni
+- Belge ikili içerikleri Android `filesDir/documents/` altında tutulur; uygulama ana kaydında yalnızca `id`, `mime`, `size` ve `storage` referansı bulunur.
+- JavaScript köprüsü `savePrivateDocument`, `readPrivateDocument`, `deletePrivateDocument` ve `ensureAppFolders` işlemlerini sunar.
+- Telefonun kullanıcı tarafından seçilen `APPartman` klasöründe şu klasörler hazırlanır: `Veriler/`, `Makbuzlar/`, `Belgeler/`, `Kararlar/`, `Dökümler/`, `Yedekler/`, `Loglar/`.
+- Kullanıcı belgeleri türüne göre hem uygulama özel alanına hem de ilgili görünür klasöre yazılır. Rapor PDF'leri `Dökümler/` altında tutulur.
+- Yedek oluşturma, referanslı belgeleri dosya deposundan okuyup yedek paketine ekler. Geri yükleme, belge dosyalarını yeniden oluşturup kayıt içindeki referansları günceller.
+- Ana `localStorage` kaydı Base64 belge içeriği içeremez; belge önce dosya deposuna aktarılmalıdır.
+- Bu çalışma tabanında eski kayıtlar için otomatik migrasyon hedeflenmemiştir.

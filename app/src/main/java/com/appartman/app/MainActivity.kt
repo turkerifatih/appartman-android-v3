@@ -34,6 +34,7 @@ class MainActivity : ComponentActivity() {
             try {
                 contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
                 backupManager.setTreeUri(uri)
+                backupManager.ensureAppFolders()
                 callback?.let { resolveJsPromise(it, "true", null) }
             } catch (e: Exception) { callback?.let { resolveJsPromise(it, null, e.message ?: "Klasör izni kaydedilemedi.") } }
         } else callback?.let { resolveJsPromise(it, null, "Klasör seçimi iptal edildi.") }
@@ -140,6 +141,10 @@ class MainActivity : ComponentActivity() {
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),
                 readBackup:n=>call('readBackup',n),
+                savePrivateDocument:(documentId,data,folder,name)=>call('savePrivateDocument',documentId,data,folder,name),
+                readPrivateDocument:(documentId,mime)=>call('readPrivateDocument',documentId,mime),
+                deletePrivateDocument:documentId=>call('deletePrivateDocument',documentId),
+                ensureAppFolders:()=>call('ensureAppFolders'),
                 saveReceipt:(d,n)=>call('saveReceipt',d,n),
                 saveDocument:(d,n)=>call('saveDocument',d,n),
                 saveDecisionDocument:(d,n)=>call('saveDecisionDocument',d,n),
@@ -147,7 +152,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
               };
               const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
@@ -186,6 +191,10 @@ class MainActivity : ComponentActivity() {
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),
                 readBackup:n=>call('readBackup',n),
+                savePrivateDocument:(documentId,data,folder,name)=>call('savePrivateDocument',documentId,data,folder,name),
+                readPrivateDocument:(documentId,mime)=>call('readPrivateDocument',documentId,mime),
+                deletePrivateDocument:documentId=>call('deletePrivateDocument',documentId),
+                ensureAppFolders:()=>call('ensureAppFolders'),
                 saveReceipt:(d,n)=>call('saveReceipt',d,n),
                 saveDocument:(d,n)=>call('saveDocument',d,n),
                 saveDecisionDocument:(d,n)=>call('saveDecisionDocument',d,n),
@@ -193,7 +202,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
               const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
@@ -205,7 +214,7 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript(script, null)
     }
 
-    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Döküm") {
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Dökümler") {
         runOnUiThread {
             val renderer = WebView(this)
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())

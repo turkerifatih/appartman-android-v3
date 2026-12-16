@@ -16,8 +16,16 @@
 ## Dosya ve yedek
 - [ ] Klasör seçimi ve izinlerin kalıcılığı.
 - [ ] Yedek oluşturma ve geri yükleme.
-- [ ] Makbuzlar doğru klasöre kaydediliyor.
-- [ ] Bağımsız bölüm hesap özeti PDF olarak Döküm klasörüne kaydediliyor.
+- [ ] Klasör seçildiğinde Veriler, Makbuzlar, Belgeler, Kararlar, Dökümler, Yedekler ve Loglar klasörleri oluşturuluyor.
+- [ ] Gider belgesi hem Belgeler klasörüne hem uygulama özel dosya deposuna yazılıyor.
+- [ ] Tahsilat ve gider makbuzları Makbuzlar klasörüne yazılıyor.
+- [ ] Karar defteri ekleri Kararlar klasörüne yazılıyor.
+- [ ] Hesap özeti, hesap ekstresi ve diğer PDF raporları Dökümler klasörüne yazılıyor.
+- [ ] Ana `apt` ve test sandbox kayıtlarında Base64 belge içeriği bulunmuyor.
+- [ ] Belge görüntüleme ve paylaşma, dosya referansından içeriği okuyabiliyor.
+- [ ] Yedek dosyası belge içeriklerini kapsıyor; geri yükleme sonrası belgeler açılıyor.
+- [ ] Belge yazımı başarısız olursa işlem ve sıra numarası tutarsız kalmıyor.
+- [ ] Aynı isimli dosyanın güncellenmesinde önceki dosya korunuyor.
 - [ ] PDF ve görsel çıktılarının türü/hedef klasörü doğru.
 
 ## Android entegrasyonu
