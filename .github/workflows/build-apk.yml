@@ -2,7 +2,7 @@ name: APPartman 3.2.0 TEST APK
 
 on:
   push:
-    branches: [ "3.2.0" ]
+    branches: [ "3.2.0", "3.2.0-storage-test" ]
   workflow_dispatch:
 
 permissions:
