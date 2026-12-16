@@ -500,7 +500,46 @@ html body #app .debt-hub{gap:12px!important}
 }
 </style>
 
-<style id="ap-page-back-vertical-center-fix">#siteHeader{position:relative!important}.page-back{top:50%!important;transform:translateY(-50%)!important;height:44px!important;min-height:44px!important;align-self:center!important;display:flex!important;align-items:center!important;justify-content:center!important;line-height:1!important;padding-top:0!important;padding-bottom:0!important}.page-back svg{display:block!important;flex:none!important;align-self:center!important}</style><style id="ap-backup-date-font-fix">.backup-page .backup-size-info{font-size:9.2px!important;line-height:1.25!important;letter-spacing:-.22px!important}</style></head><body><script>
+<style id="ap-page-back-vertical-center-fix">
+/* Geri düğmesi başlıkla aynı satırda gerçek flex hizalamasıyla ortalanır.
+   Mutlak konum ve translateY kullanılmaz; başlık yüksekliği değişse de hizalama korunur. */
+#siteHeader{
+  position:relative!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:space-between!important;
+  gap:12px!important;
+}
+#siteHeader .brand{
+  min-width:0!important;
+  flex:1 1 auto!important;
+  display:flex!important;
+  flex-direction:column!important;
+  justify-content:center!important;
+}
+#siteHeader .page-back{
+  position:static!important;
+  inset:auto!important;
+  top:auto!important;
+  right:auto!important;
+  transform:none!important;
+  flex:0 0 auto!important;
+  align-self:center!important;
+  display:flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  height:44px!important;
+  min-height:44px!important;
+  margin:0!important;
+  padding:0 12px 0 8px!important;
+  line-height:1!important;
+}
+#siteHeader .page-back svg{
+  display:block!important;
+  flex:none!important;
+  align-self:center!important;
+}
+</style><style id="ap-backup-date-font-fix">.backup-page .backup-size-info{font-size:9.2px!important;line-height:1.25!important;letter-spacing:-.22px!important}</style></head><body><script>
 window.addEventListener('error',function(ev){
  try{
   window.__AP_STARTUP_ERROR=String(ev&&ev.message||'Bilinmeyen JavaScript hatası');
