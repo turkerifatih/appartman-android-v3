@@ -271,7 +271,8 @@ class MainActivity : ComponentActivity() {
                                                         val pageWidth = 595; val pageHeight = 842
                                                         val scale = pageWidth.toFloat() / renderWidthPx.toFloat()
                                                         val pageContentHeight = (pageHeight / scale).toInt().coerceAtLeast(1)
-                                                        val pageCount = ((heightPx + pageContentHeight - 1) / pageContentHeight).coerceIn(1, 100)
+                                                        val pageCount = (heightPx + pageContentHeight - 1) / pageContentHeight
+                                                        require(pageCount in 1..100) { "PDF belge uzunluğu 100 sayfa sınırını aşıyor; çıktı kesilmeden durduruldu." }
                                                         for (index in 0 until pageCount) {
                                                             val page = pdf.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, index + 1).create())
                                                             page.canvas.drawColor(Color.WHITE)
@@ -337,14 +338,34 @@ class MainActivity : ComponentActivity() {
         runOnUiThread {
             var bitmap: android.graphics.Bitmap? = null
             var pdf: PdfDocument? = null
+            var encodedBytes: ByteArray? = null
             try {
                 val comma = dataUrl.indexOf(',')
                 require(dataUrl.startsWith("data:image/") && comma > 0) { "Gider belgesi görsel verisi geçersiz." }
-                val raw = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
-                val image = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size) ?: error("Gider belgesi görseli okunamadı.")
-                bitmap = image
+                encodedBytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+                val raw = encodedBytes ?: error("Gider belgesi görsel verisi okunamadı.")
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size, bounds)
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Gider belgesi görsel boyutları okunamadı." }
                 val pageWidth = 595
                 val pageHeight = 842
+                // A4 çıktıda 2x çözünürlük yeterlidir. Büyük telefon fotoğraflarını
+                // tam çözünürlükte açmak yerine önce örnekleyerek bellek tüketimini sınırla.
+                val maxBitmapWidth = pageWidth * 2
+                val maxBitmapHeight = pageHeight * 2
+                var sampleSize = 1
+                while (bounds.outWidth / sampleSize > maxBitmapWidth || bounds.outHeight / sampleSize > maxBitmapHeight) {
+                    sampleSize *= 2
+                }
+                val decodeOptions = android.graphics.BitmapFactory.Options().apply {
+                    inSampleSize = sampleSize
+                    inPreferredConfig = android.graphics.Bitmap.Config.ARGB_8888
+                }
+                val image = android.graphics.BitmapFactory.decodeByteArray(raw, 0, raw.size, decodeOptions)
+                    ?: error("Gider belgesi görseli okunamadı.")
+                raw.fill(0)
+                encodedBytes = null
+                bitmap = image
                 val margin = 24f
                 val scale = minOf((pageWidth - margin * 2) / image.width.toFloat(), (pageHeight - margin * 2) / image.height.toFloat())
                 val drawWidth = image.width * scale
@@ -370,6 +391,7 @@ class MainActivity : ComponentActivity() {
                 android.util.Log.e("APPartmanPDF", "Gider belgesi PDF oluşturma/kayıt başarısız", e)
                 windowResolve(JSONObject.quote(id), "null", JSONObject.quote(e.message ?: "Gider belgesi PDF oluşturulamadı."))
             } finally {
+                try { encodedBytes?.fill(0) } catch (_: Exception) {}
                 try { pdf?.close() } catch (_: Exception) {}
                 try { bitmap?.recycle() } catch (_: Exception) {}
             }
