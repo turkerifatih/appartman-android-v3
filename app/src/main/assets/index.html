@@ -997,7 +997,8 @@ html body #app .debt-hub{gap:12px!important}
 <style id="ap32-plan-edit-layout">
 #sh .plan-edit-standard,#sh .plan-bulk-edit{width:min(92vw,520px)!important;max-height:min(82dvh,720px)!important;padding:19px!important}
 #sh .plan-edit-standard .debt-term-note,#sh .plan-bulk-edit .debt-term-note{display:block!important;margin:0 0 13px!important;padding:10px 12px!important;border:1px solid #354963!important;border-radius:12px!important;background:#17263b!important;color:#b9c8da!important;font-size:12px!important;line-height:1.45!important}
-#sh .plan-edit-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 14px!important;align-items:start!important}#sh .plan-edit-grid .debt-field{display:block!important;min-width:0!important;margin:0!important;color:#c5d0df!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important}
+#sh .plan-edit-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:10px 14px!important;align-items:start!important}
+#sh .plan-edit-grid .debt-field{display:block!important;min-width:0!important;margin:0!important;color:#c5d0df!important;font-size:12px!important;font-weight:700!important;line-height:1.35!important}
 #sh .plan-edit-grid .debt-field input,#sh .plan-edit-grid .debt-field select{display:block!important;width:100%!important;min-width:0!important;min-height:45px!important;margin-top:6px!important;border-radius:11px!important;font-size:14px!important}
 #sh .plan-edit-grid .debt-field input[disabled]{opacity:.78!important;color:#c5d0df!important}
 #sh .plan-edit-grid .plan-exempt{display:flex!important;align-items:center!important;align-self:end!important;gap:9px!important;min-height:45px!important;margin:0!important;padding:0 3px!important;color:#c5d0df!important;font-size:13px!important}
@@ -2995,7 +2996,8 @@ function paymentDebtorName(pay){
   const covered=paymentCoveredPeriods(pay),ledger=ledgerForUnit(unit,acc);
   const people=ledger.items.filter(x=>!x.exempt&&covered.includes(String(x.m))&&num(x.due)>0).map(x=>String(x.person||'').trim()).filter(Boolean);
   if(people.length)return [...new Set(people)].join(', ');
- } return who(unit,pay.d||td()).name||'—';
+ }
+ return who(unit,pay.d||td()).name||'—';
 }
 const activePays=()=>S.pays.filter(p=>!p.reversedAt);
 const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime}))].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
@@ -3994,7 +3996,8 @@ function reportAidat(){
  });
  return {due:r2(due),paid:r2(paid),waiting:r2(Math.max(0,due-paid)),pct:due>0?Math.min(100,paid/due*100):0};
 }
-function reportCats(rows,type){ const map={};
+function reportCats(rows,type){
+ const map={};
  rows.filter(x=>x.type===type).forEach(x=>{
   const k=x.cat||'Diğer';
   map[k]=(map[k]||0)+num(x.a);
@@ -4993,7 +4996,8 @@ function vDosyalar(){
  const filters=`<div class="file-filter-row">
   <button type="button" class="file-filter ${fileFilters.gelir?'active':''}" aria-pressed="${fileFilters.gelir}" onclick="toggleFileFilter('gelir')">Gelir</button>
   <button type="button" class="file-filter ${fileFilters.gider?'active':''}" aria-pressed="${fileFilters.gider}" onclick="toggleFileFilter('gider')">Gider</button>
-  <button type="button" class="file-filter ${fileFilters.karar?'active':''}" aria-pressed="${fileFilters.karar}" onclick="toggleFileFilter('karar')">Karar Defteri</button> </div>`;
+  <button type="button" class="file-filter ${fileFilters.karar?'active':''}" aria-pressed="${fileFilters.karar}" onclick="toggleFileFilter('karar')">Karar Defteri</button>
+ </div>`;
  const addDecision=fileFilters.karar?`<div class="files-add-row"><button class="b file-add-btn" type="button" onclick="decisionPickedFiles=[];decisionMode='new';R()">＋ Yeni Karar Ekle</button></div>`:'';
  const search=`<input class="file-search" placeholder="Kategori, kişi, belge no veya tarih ara" value="${esc(fileSearch)}" oninput="fileSearch=this.value;const y=this.selectionStart;R();const q=document.querySelector('.file-search');if(q){q.focus();q.setSelectionRange(y,y)}">`;
  return `<section class="page-view files-page"><div class="files-fixed"><h1>Dosyalar</h1>${filters}${addDecision}${search}</div><div class="files-list">${cards||'<div class="files-empty">'+((fileSearch||Object.values(fileFilters).some(Boolean))?'Bu filtreye uygun kayıt bulunmuyor.':'Henüz kayıt yok. Gelir, gider veya karar ekledikçe burada listelenecek.')+'</div>'}</div></section>`;
@@ -5992,7 +5996,8 @@ async function performAppReset(){
 
 function openDrawer(){
  const d=$('#appDrawer'),b=$('#drawerBackdrop'),h=$('#siteHeader');
- if(!d||!b)return; renderDrawer();
+ if(!d||!b)return;
+ renderDrawer();
  const top=h?Math.round(h.getBoundingClientRect().bottom):100;
  d.style.setProperty('--drawer-top',top+'px');
  d.style.top=top+'px';d.style.height=`calc(100dvh - ${top}px)`;
@@ -6991,7 +6996,8 @@ function lateFeeBreakdown(unit,asOf){
  const posted=0,paid=r2(sum(apFeeEvents().filter(e=>String(e.unitId)===String(unit.id)&&e.type==='payment'&&!e.reversedAt).map(e=>num(e.amount)))),removed=r2(sum(apFeeEvents().filter(e=>String(e.unitId)===String(unit.id)&&e.type==='waiver'&&!e.reversedAt).map(e=>num(e.amount))));
  return {total:r2(sum(items.map(x=>x.remaining))),unposted:r2(sum(items.map(x=>x.accrued))),posted,paid,removed,items};
 }
-function apFeeTotalForAccount(unit,acc){return r2(sum(apFeeRows(unit).filter(x=>x.acc===acc&&(!NAMED_ACCS.includes(acc)||sameDebtName(x.name,payName))).map(x=>x.remaining)));}function apFeeRecordEvent(unit,row,type,amount,date,extra={}){
+function apFeeTotalForAccount(unit,acc){return r2(sum(apFeeRows(unit).filter(x=>x.acc===acc&&(!NAMED_ACCS.includes(acc)||sameDebtName(x.name,payName))).map(x=>x.remaining)));}
+function apFeeRecordEvent(unit,row,type,amount,date,extra={}){
  const ev={id:uidn(),type,key:row.key,unitId:unit.id,acc:row.acc,sourceId:row.sourceId,month:row.m,parentId:row.parentId||String(row.sourceId)+'-'+String(unit.id)+'-'+String(row.m),amount:r2(amount),date:date||td(),recordedAt:td(),createdAt:Date.now(),...extra};
  if(type==='payment'&&r2(amount)>=r2(row.remaining)-0.009){
   const card=apFeeCardFor(row.key);
