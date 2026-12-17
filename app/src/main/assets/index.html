@@ -2493,7 +2493,16 @@ function apReadDeviceDateGuard(){try{const v=JSON.parse(localStorage.getItem(AP_
 function apWriteDeviceDateGuard(v){try{localStorage.setItem(AP_DEVICE_DATE_GUARD_KEY,JSON.stringify(v));return true;}catch(e){apLogError('device-date-guard-save',e);return false;}}
 function apDeviceDateStatus(updateTrusted=true){
  const today=apRealDeviceDay(),state=apReadDeviceDateGuard();
- if(state.blocked){const a=apDateDayNumber(state.baselineDate||state.lastTrustedDate),b=apDateDayNumber(today);return {...state,today,elapsedDays:Number.isFinite(a)&&Number.isFinite(b)?b-a:null,blocked:true};}
+ if(state.blocked){
+  const a=apDateDayNumber(state.baselineDate||state.lastTrustedDate),b=apDateDayNumber(today),delta=Number.isFinite(a)&&Number.isFinite(b)?b-a:null;
+  // Önceki sürümlerde 31 günlük sınır nedeniyle açılmış engel, yeni 75+1 kuralında
+  // artık sınır içinde kalıyorsa kullanıcıyı gereksiz yere kilitlemeden güvenli biçimde taşınır.
+  if(state.reason==='unusual-forward-jump'&&delta!==null&&delta>=0&&delta<=AP_DEVICE_DATE_MAX_FORWARD_DAYS){
+   const migrated={lastTrustedDate:today,blocked:false,verifiedAt:Date.now(),reason:'threshold-updated'};
+   apWriteDeviceDateGuard(migrated);return {...migrated,today,elapsedDays:delta,blocked:false};
+  }
+  return {...state,today,elapsedDays:delta,blocked:true};
+ }
  const baseline=String(state.lastTrustedDate||'');
  if(!baseline){const first={lastTrustedDate:today,blocked:false,verifiedAt:Date.now(),reason:'initial'};apWriteDeviceDateGuard(first);return {...first,today,elapsedDays:0};}
  const a=apDateDayNumber(baseline),b=apDateDayNumber(today),delta=b-a;let reason='';
@@ -2550,6 +2559,8 @@ function apDateGuardTestSuite(){
   const backward=apDeviceDateStatus(false);rows.push({name:'Gerçek tarih denetimi geriye gidişi engeller',ok:backward.blocked&&backward.reason==='clock-moved-backward'&&backward.elapsedDays===-1,detail:'Son doğrulanan tarihten bir gün önceki cihaz tarihi engellendi ve gün farkı hesaplandı.'});
   localStorage.setItem(AP_DEVICE_DATE_GUARD_KEY,JSON.stringify({lastTrustedDate:shift(today,-77)}));
   const forward=apDeviceDateStatus(false);rows.push({name:'Gerçek tarih denetimi 77. gün ileri sıçramayı engeller',ok:forward.blocked&&forward.reason==='unusual-forward-jump'&&forward.elapsedDays===77,detail:'75 günlük eşik + 1 günlük tolerans sonrası 77. gün engellendi.'});
+  localStorage.setItem(AP_DEVICE_DATE_GUARD_KEY,JSON.stringify({lastTrustedDate:shift(today,-32),baselineDate:shift(today,-32),pendingDate:today,blocked:true,reason:'unusual-forward-jump'}));
+  const migrated=apDeviceDateStatus(false);rows.push({name:'Eski 31 günlük engel yeni 75+1 kuralına uyarlanır',ok:!migrated.blocked&&migrated.reason==='threshold-updated'&&migrated.elapsedDays===32,detail:'Önceki sürümde 32 gün nedeniyle engellenen tarih, yeni 76 günlük kabul sınırında otomatik olarak taşındı.'});
  }catch(e){rows.push({name:'Gerçek tarih denetimi',ok:false,detail:e?.message||String(e)});}
  finally{if(oldRaw===null)localStorage.removeItem(AP_DEVICE_DATE_GUARD_KEY);else localStorage.setItem(AP_DEVICE_DATE_GUARD_KEY,oldRaw);}
  const host=document.getElementById('apDateGuardTestReport');if(host)host.innerHTML=rows.map(x=>`<div class="ap-system-result"><span class="ap-system-dot ${x.ok?'pass':'fail'}">${x.ok?'✓':'!'}</span><span><b>${esc(x.name)}</b><small>${esc(x.detail)}</small></span></div>`).join('');
@@ -2984,8 +2995,7 @@ function paymentDebtorName(pay){
   const covered=paymentCoveredPeriods(pay),ledger=ledgerForUnit(unit,acc);
   const people=ledger.items.filter(x=>!x.exempt&&covered.includes(String(x.m))&&num(x.due)>0).map(x=>String(x.person||'').trim()).filter(Boolean);
   if(people.length)return [...new Set(people)].join(', ');
- }
- return who(unit,pay.d||td()).name||'—';
+ } return who(unit,pay.d||td()).name||'—';
 }
 const activePays=()=>S.pays.filter(p=>!p.reversedAt);
 const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime}))].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
@@ -2995,7 +3005,8 @@ const tot=(t,type,pre='')=>sum((Array.isArray(t)?t:[]).filter(x=>x&&x.type===typ
 const cashBalance=()=>r2(tot(allTx(),'gelir','')-tot(allTx(),'gider',''));
 
 function cl(){$('#sh').innerHTML=''}
-function sheet(title,f,ok,del){ $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet"><h3>${esc(title)}</h3>${del?'<p class="sheet-note">Bu kaydı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</p>':''}${f.map(x=>`<label>${esc(x.l)}${
+function sheet(title,f,ok,del){
+ $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet"><h3>${esc(title)}</h3>${del?'<p class="sheet-note">Bu kaydı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</p>':''}${f.map(x=>`<label>${esc(x.l)}${
   x.t==='select'?`<select name="${x.k}">${x.o.map(o=>`<option value="${esc(o)}" ${o===x.v?'selected':''}>${esc(o)}</option>`).join('')}</select>`
   :x.t==='exempt'?`<div class="unit-exempt-panel"><label class="unit-check"><input type="checkbox" name="exemptMaster" ${x.v&&x.v.length?'checked':''}> Muafiyet</label><div class="unit-exempt-accounts unit-entry-exempt" ${x.v&&x.v.length?'':'hidden'}>${EXEMPT_ACCOUNTS.map(a=>`<label><input type="checkbox" name="exemptAcc" value="${a}" ${(x.v||[]).includes(a)?'checked':''}> ${a==='Genel Gider'?'Aidat':a}</label>`).join('')}</div></div>`
   :x.t==='textarea'?`<textarea name="${x.k}" rows="8">${esc(x.v||'')}</textarea>`
@@ -3983,8 +3994,7 @@ function reportAidat(){
  });
  return {due:r2(due),paid:r2(paid),waiting:r2(Math.max(0,due-paid)),pct:due>0?Math.min(100,paid/due*100):0};
 }
-function reportCats(rows,type){
- const map={};
+function reportCats(rows,type){ const map={};
  rows.filter(x=>x.type===type).forEach(x=>{
   const k=x.cat||'Diğer';
   map[k]=(map[k]||0)+num(x.a);
@@ -3994,7 +4004,8 @@ function reportCats(rows,type){
 function reportPeriodLabel(){
  return reportPeriod==='all'?'Tüm zamanlar':reportPeriod==='year'?'Bu yıl':ml(cm());
 }
-function vRapor(){ const rows=reportRows(),gi=sum(rows.filter(x=>x.type==='gelir').map(x=>num(x.a))),ge=sum(rows.filter(x=>x.type==='gider').map(x=>num(x.a)));
+function vRapor(){
+ const rows=reportRows(),gi=sum(rows.filter(x=>x.type==='gelir').map(x=>num(x.a))),ge=sum(rows.filter(x=>x.type==='gider').map(x=>num(x.a)));
  const kasa=cashBalance(),debt=totalReceivableBalance();
  const ratioFor=acc=>{const pre=reportPrefix();let due=0,paid=0;S.units.forEach(u=>{const rr=stA(u,acc).rows.filter(x=>!pre||x.m.startsWith(pre));due+=sum(rr.map(x=>x.due));paid+=sum(rr.map(x=>x.paid));});return {due:r2(due),paid:r2(paid),waiting:r2(Math.max(0,due-paid)),pct:due>0?Math.min(100,paid/due*100):0};};
  const ratios=ACC.map(acc=>({acc,...ratioFor(acc)}));
@@ -4982,8 +4993,7 @@ function vDosyalar(){
  const filters=`<div class="file-filter-row">
   <button type="button" class="file-filter ${fileFilters.gelir?'active':''}" aria-pressed="${fileFilters.gelir}" onclick="toggleFileFilter('gelir')">Gelir</button>
   <button type="button" class="file-filter ${fileFilters.gider?'active':''}" aria-pressed="${fileFilters.gider}" onclick="toggleFileFilter('gider')">Gider</button>
-  <button type="button" class="file-filter ${fileFilters.karar?'active':''}" aria-pressed="${fileFilters.karar}" onclick="toggleFileFilter('karar')">Karar Defteri</button>
- </div>`;
+  <button type="button" class="file-filter ${fileFilters.karar?'active':''}" aria-pressed="${fileFilters.karar}" onclick="toggleFileFilter('karar')">Karar Defteri</button> </div>`;
  const addDecision=fileFilters.karar?`<div class="files-add-row"><button class="b file-add-btn" type="button" onclick="decisionPickedFiles=[];decisionMode='new';R()">＋ Yeni Karar Ekle</button></div>`:'';
  const search=`<input class="file-search" placeholder="Kategori, kişi, belge no veya tarih ara" value="${esc(fileSearch)}" oninput="fileSearch=this.value;const y=this.selectionStart;R();const q=document.querySelector('.file-search');if(q){q.focus();q.setSelectionRange(y,y)}">`;
  return `<section class="page-view files-page"><div class="files-fixed"><h1>Dosyalar</h1>${filters}${addDecision}${search}</div><div class="files-list">${cards||'<div class="files-empty">'+((fileSearch||Object.values(fileFilters).some(Boolean))?'Bu filtreye uygun kayıt bulunmuyor.':'Henüz kayıt yok. Gelir, gider veya karar ekledikçe burada listelenecek.')+'</div>'}</div></section>`;
@@ -4993,7 +5003,8 @@ function decisionDocs(d){
  return d.data?[{name:d.fileName||'Karar belgesi',mime:d.mimeType||'application/octet-stream',data:d.data}]:[];
 }
 function nextDecisionDocNo(year){
- ensureDecisionStore(); return nextPermanentDocNo('KRD',year,(S.decisions||[]).flatMap(d=>decisionDocs(d)));
+ ensureDecisionStore();
+ return nextPermanentDocNo('KRD',year,(S.decisions||[]).flatMap(d=>decisionDocs(d)));
 }
 function numberDecisionDocs(d,docs){
  const year=(d.date||td()).slice(0,4);
@@ -5981,8 +5992,7 @@ async function performAppReset(){
 
 function openDrawer(){
  const d=$('#appDrawer'),b=$('#drawerBackdrop'),h=$('#siteHeader');
- if(!d||!b)return;
- renderDrawer();
+ if(!d||!b)return; renderDrawer();
  const top=h?Math.round(h.getBoundingClientRect().bottom):100;
  d.style.setProperty('--drawer-top',top+'px');
  d.style.top=top+'px';d.style.height=`calc(100dvh - ${top}px)`;
@@ -5992,7 +6002,8 @@ function openDrawer(){
 function closeDrawer(){
  const d=$('#appDrawer'),b=$('#drawerBackdrop');
  if(!d||!b)return;
- d.classList.remove('open');b.classList.remove('open');d.setAttribute('aria-hidden','true'); drawerOpen=false;
+ d.classList.remove('open');b.classList.remove('open');d.setAttribute('aria-hidden','true');
+ drawerOpen=false;
 }
 function drawerChoose(key){
  closeDrawer();
@@ -6980,8 +6991,7 @@ function lateFeeBreakdown(unit,asOf){
  return {total:r2(sum(items.map(x=>x.remaining))),unposted:r2(sum(items.map(x=>x.accrued))),posted,paid,removed,items};
 }
 function apFeeTotalForAccount(unit,acc){return r2(sum(apFeeRows(unit).filter(x=>x.acc===acc&&(!NAMED_ACCS.includes(acc)||sameDebtName(x.name,payName))).map(x=>x.remaining)));}
-function apFeeRecordEvent(unit,row,type,amount,date,extra={}){
- const ev={id:uidn(),type,key:row.key,unitId:unit.id,acc:row.acc,sourceId:row.sourceId,month:row.m,parentId:row.parentId||String(row.sourceId)+'-'+String(unit.id)+'-'+String(row.m),amount:r2(amount),date:date||td(),recordedAt:td(),createdAt:Date.now(),...extra};
+function apFeeRecordEvent(unit,row,type,amount,date,extra={}){ const ev={id:uidn(),type,key:row.key,unitId:unit.id,acc:row.acc,sourceId:row.sourceId,month:row.m,parentId:row.parentId||String(row.sourceId)+'-'+String(unit.id)+'-'+String(row.m),amount:r2(amount),date:date||td(),recordedAt:td(),createdAt:Date.now(),...extra};
  if(type==='payment'&&r2(amount)>=r2(row.remaining)-0.009){
   const card=apFeeCardFor(row.key);
   if(card){ev.previousCardStatus=card.status;ev.prunedDailyRows=(card.dailyRows||[]).filter(x=>String(x.date)>=String(ev.date));card.dailyRows=(card.dailyRows||[]).filter(x=>String(x.date)<String(ev.date));card.status='paid';card.closedAt=ev.date;card.gross=apFeeCardGross(card);}
@@ -6991,7 +7001,8 @@ function apFeeRecordEvent(unit,row,type,amount,date,extra={}){
 function apReverseFeeEvent(ev){
  if(!ev||ev.reversedAt)return false;
  ev.reversedAt=Date.now();
- const card=apFeeCardFor(ev.key); if(card&&ev.previousCardStatus){
+ const card=apFeeCardFor(ev.key);
+ if(card&&ev.previousCardStatus){
   const map=new Map((card.dailyRows||[]).map(x=>[x.date,x]));(ev.prunedDailyRows||[]).forEach(x=>map.set(x.date,x));
   card.dailyRows=[...map.values()].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   card.status=ev.previousCardStatus||'active';delete card.closedAt;card.gross=apFeeCardGross(card);
