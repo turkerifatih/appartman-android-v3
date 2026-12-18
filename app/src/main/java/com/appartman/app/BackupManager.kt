@@ -10,6 +10,7 @@ import java.io.File
 class BackupManager(private val context: Context) {
     private val prefs = context.getSharedPreferences("appartman_v3", Context.MODE_PRIVATE)
     private val privateDir = File(context.filesDir, "recovery-backups").apply { mkdirs() }
+    private val privateDocumentsDir = File(context.filesDir, "app-documents").apply { mkdirs() }
     private val shareDir = File(context.cacheDir, "shared").apply { mkdirs() }
     fun setTreeUri(uri: Uri) { prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply() }
     fun hasTreeUri(): Boolean = treeUri() != null
@@ -25,6 +26,31 @@ class BackupManager(private val context: Context) {
             }
         }
         return base.createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
+    }
+    fun savePrivateDocument(id: String, dataUrl: String): Long {
+        val comma = dataUrl.indexOf(',')
+        require(dataUrl.startsWith("data:") && comma > 0) { "Belge verisi geçersiz." }
+        val bytes = android.util.Base64.decode(dataUrl.substring(comma + 1), android.util.Base64.DEFAULT)
+        require(bytes.isNotEmpty()) { "Belge dosyası boş." }
+        val target = File(privateDocumentsDir, safe(id) + ".bin")
+        val temp = File(privateDocumentsDir, safe(id) + ".tmp")
+        try {
+            temp.writeBytes(bytes)
+            check(temp.length() == bytes.size.toLong()) { "Belge dosyası doğrulanamadı." }
+            if (target.exists()) check(target.delete()) { "Önceki belge sürümü değiştirilemedi." }
+            check(temp.renameTo(target)) { "Belge uygulama deposuna aktarılamadı." }
+            return target.length()
+        } finally {
+            bytes.fill(0)
+            if (temp.exists()) temp.delete()
+        }
+    }
+    fun readPrivateDocument(id: String, mime: String): String {
+        val file = File(privateDocumentsDir, safe(id) + ".bin")
+        require(file.isFile) { "Uygulama arşivinde belge bulunamadı." }
+        val bytes = file.readBytes()
+        return try { "data:${mime.ifBlank { "application/octet-stream" }};base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP) }
+        finally { bytes.fill(0) }
     }
     fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
     fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
