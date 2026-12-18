@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
                 try{b[method](id,...args)}catch(e){delete pending[id];reject(e)}
               });
               window.__APPartmanNativeResolve=(id,value,error)=>{const p=pending[id];if(!p)return;delete pending[id];error?p.reject(new Error(error)):p.resolve(value)};
+              // Keep the HTML private-document archive API available on every page load.
               window.AppartmanBackup={
                 isAndroid:true,
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
