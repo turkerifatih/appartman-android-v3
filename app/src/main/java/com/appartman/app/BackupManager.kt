@@ -11,6 +11,8 @@ class BackupManager(private val context: Context) {
     private val prefs = context.getSharedPreferences("appartman_v3", Context.MODE_PRIVATE)
     private val privateDir = File(context.filesDir, "recovery-backups").apply { mkdirs() }
     private val privateDocumentsDir = File(context.filesDir, "app-documents").apply { mkdirs() }
+    private val testSandboxDir = File(context.filesDir, "test-sandbox").apply { mkdirs() }
+    private val testSandboxFile = File(testSandboxDir, "state.json")
     private val shareDir = File(context.cacheDir, "shared").apply { mkdirs() }
     fun setTreeUri(uri: Uri) { prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply() }
     fun hasTreeUri(): Boolean = treeUri() != null
@@ -51,6 +53,29 @@ class BackupManager(private val context: Context) {
         val bytes = file.readBytes()
         return try { "data:${mime.ifBlank { "application/octet-stream" }};base64," + android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP) }
         finally { bytes.fill(0) }
+    }
+    /** Synchronous, app-private persistence for the isolated TEST workspace. */
+    @Synchronized fun readTestSandboxState(): String? = if (testSandboxFile.isFile) testSandboxFile.readText(Charsets.UTF_8) else null
+    @Synchronized fun writeTestSandboxState(json: String): Boolean {
+        require(json.isNotBlank()) { "Sanal test verisi boş." }
+        val temp = File(testSandboxDir, "state.json.tmp")
+        val previous = File(testSandboxDir, "state.json.bak")
+        try {
+            temp.writeText(json, Charsets.UTF_8)
+            check(temp.isFile && temp.length() > 0L) { "Sanal test verisi geçici dosyaya yazılamadı." }
+            if (previous.exists()) check(previous.delete()) { "Eski sanal test yedeği temizlenemedi." }
+            if (testSandboxFile.exists()) check(testSandboxFile.renameTo(previous)) { "Mevcut sanal test verisi korunamadı." }
+            if (!temp.renameTo(testSandboxFile)) {
+                if (previous.exists()) previous.renameTo(testSandboxFile)
+                error("Sanal test verisi kalıcı dosyaya aktarılamadı.")
+            }
+            if (previous.exists()) previous.delete()
+            return true
+        } finally { if (temp.exists()) temp.delete() }
+    }
+    @Synchronized fun deleteTestSandboxState(): Boolean {
+        if (!testSandboxFile.exists()) return true
+        return testSandboxFile.delete()
     }
     fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
     fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
