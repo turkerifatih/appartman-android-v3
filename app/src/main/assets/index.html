@@ -2328,6 +2328,10 @@ const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 const AP_TEST_SANDBOX_KEY='appartman_test_sandbox_data_v1';
 const AP_TEST_SANDBOX_ACTIVE_KEY='appartman_test_sandbox_active_v1';
 const AP_TEST_SANDBOX_DATE_KEY='appartman_test_sandbox_date_v1';
+/* Android TEST sandbox state is kept in app-private files, not duplicated in WebView localStorage. */
+const apReadSandboxState=()=>{if(window.AppartmanBackup?.readTestSandboxState){const nativeRaw=window.AppartmanBackup.readTestSandboxState();if(nativeRaw)return nativeRaw;}const legacy=localStorage.getItem(AP_TEST_SANDBOX_KEY);if(legacy&&window.AppartmanBackup?.writeTestSandboxState){window.AppartmanBackup.writeTestSandboxState(legacy);localStorage.removeItem(AP_TEST_SANDBOX_KEY);}return legacy;};
+const apWriteSandboxState=raw=>{if(window.AppartmanBackup?.writeTestSandboxState){if(!window.AppartmanBackup.writeTestSandboxState(raw))throw new Error('Sanal test verisi uygulama deposuna yazılamadı.');localStorage.removeItem(AP_TEST_SANDBOX_KEY);return true;}apWriteSandboxState(raw);return true;};
+const apDeleteSandboxState=()=>{if(window.AppartmanBackup?.deleteTestSandboxState)window.AppartmanBackup.deleteTestSandboxState();localStorage.removeItem(AP_TEST_SANDBOX_KEY);};
 const apIsTestSandbox=()=>localStorage.getItem(AP_TEST_SANDBOX_ACTIVE_KEY)==='1';
 const localISODate=()=>{if(window.__AP_TEST_DATE)return window.__AP_TEST_DATE;const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const cm=()=>localISODate().slice(0,7), td=()=>localISODate();
@@ -2640,7 +2644,7 @@ let ggYear='all',ggMonth='all',ggType='all';
 let rawAptValue=null,bootDataRecoveryError=null;
  const CORRUPT_APT_RECOVERY_KEY='appartman_corrupt_apt_recovery_v1';
  window.__APPartmanRecoveryRawSaved=false;
- try{rawAptValue=localStorage.getItem(apIsTestSandbox()?AP_TEST_SANDBOX_KEY:'apt');if(rawAptValue!==null)S=JSON.parse(rawAptValue);if(apIsTestSandbox()){const savedTestDate=localStorage.getItem(AP_TEST_SANDBOX_DATE_KEY);if(savedTestDate&&/^\d{4}-\d{2}-\d{2}$/.test(savedTestDate))window.__AP_TEST_DATE=savedTestDate;}}
+ try{rawAptValue=apIsTestSandbox()?apReadSandboxState():localStorage.getItem('apt');if(rawAptValue!==null)S=JSON.parse(rawAptValue);if(apIsTestSandbox()){const savedTestDate=localStorage.getItem(AP_TEST_SANDBOX_DATE_KEY);if(savedTestDate&&/^\d{4}-\d{2}-\d{2}$/.test(savedTestDate))window.__AP_TEST_DATE=savedTestDate;}}
  catch(e){
   bootDataRecoveryError=e;
   try{if(rawAptValue!==null){localStorage.setItem(CORRUPT_APT_RECOVERY_KEY,rawAptValue);window.__APPartmanRecoveryRawSaved=true;}}
@@ -2708,7 +2712,7 @@ window.__APPartmanSerializeState=state=>{
  check(clone);return JSON.stringify(clone);
 };
 
-const save=()=>{const inSandbox=apIsTestSandbox(),targetKey=inSandbox?AP_TEST_SANDBOX_KEY:'apt';if(window.__APPartmanRecoveryPending){window.__AP_LAST_SAVE_ERROR={name:'RecoveryPending',message:'Veri kurtarma tamamlanmadan kayıt yapılamaz.',key:targetKey};showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!inSandbox&&dateStatus.blocked&&apFinancialSnapshotChanged()){window.__AP_LAST_SAVE_ERROR={name:'DeviceDateGuard',message:apDateGuardMessage(dateStatus),key:targetKey};appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}let serializedLength=null;try{const serialized=window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S);serializedLength=serialized.length;localStorage.setItem(targetKey,serialized);window.__AP_LAST_SAVE_ERROR=null;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);return true}catch(e){window.__AP_LAST_SAVE_ERROR={name:String(e?.name||'Error'),message:String(e?.message||e),key:targetKey,mode:inSandbox?'SANAL TEST':'GERÇEK VERİ',serializedLength};try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':('Kayıt hatası: '+String(e?.name||'Error')+' · '+String(e?.message||e)+' · Alan: '+targetKey),'Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
+const save=()=>{const inSandbox=apIsTestSandbox(),targetKey=inSandbox?AP_TEST_SANDBOX_KEY:'apt';if(window.__APPartmanRecoveryPending){window.__AP_LAST_SAVE_ERROR={name:'RecoveryPending',message:'Veri kurtarma tamamlanmadan kayıt yapılamaz.',key:targetKey};showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!inSandbox&&dateStatus.blocked&&apFinancialSnapshotChanged()){window.__AP_LAST_SAVE_ERROR={name:'DeviceDateGuard',message:apDateGuardMessage(dateStatus),key:targetKey};appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}let serializedLength=null;try{const serialized=window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S);serializedLength=serialized.length;if(inSandbox)apWriteSandboxState(serialized);else localStorage.setItem(targetKey,serialized);window.__AP_LAST_SAVE_ERROR=null;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);return true}catch(e){window.__AP_LAST_SAVE_ERROR={name:String(e?.name||'Error'),message:String(e?.message||e),key:targetKey,mode:inSandbox?'SANAL TEST':'GERÇEK VERİ',serializedLength};try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':('Kayıt hatası: '+String(e?.name||'Error')+' · '+String(e?.message||e)+' · Alan: '+targetKey),'Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
 // TEST 16.0.1: Kayıt fonksiyonu sistem tanılaması tarafından da erişilebilir.
 window.save=save;window.__APPartmanGetState=()=>S;window.__APPartmanRender=()=>R();
  if(window.__APPartmanRecoveryPending)setTimeout(showDataRecoveryPrompt,0);
@@ -6607,7 +6611,7 @@ function copySystemTestReport(){const a=window.__AP_SYSTEM_TEST_RESULTS||[];cons
 function runAppConfirmTest(){openAppConfirm('Onay penceresi testi','Bu pencere diğer tüm pencerelerin üzerinde görünmelidir. Katman testi başarılı mı?',()=>appToast('Onay penceresi testi tamamlandı.'))}
 async function enterAppTestSandbox(){
  try{
-  let raw=localStorage.getItem(AP_TEST_SANDBOX_KEY);
+  let raw=apReadSandboxState();
   if(!raw){
    if(window.__APPartmanExternalizeDocuments){try{await window.__APPartmanExternalizeDocuments(S);}catch(docError){apLogError('test-sandbox-externalize',docError);}}
    raw=window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S);
@@ -6635,7 +6639,7 @@ function exitAppTestSandbox(){
  window.__AP_TEST_DATE=null;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);
  R();openAppTests();appToast('Gerçek çalışma alanına dönüldü. Test Merkezi açık kaldı.');
 }
-function deleteAppTestSandbox(){if(apIsTestSandbox()){appAlert('Test alanı etkinken test kopyası silinemez. Önce Gerçek Verilere Dön düğmesine basın.');return;}if(!localStorage.getItem(AP_TEST_SANDBOX_KEY)){appToast('Silinecek test kopyası bulunamadı.');return;}if(!confirm('İzole test kopyası kalıcı olarak silinsin mi? Gerçek apartman kayıtları etkilenmez.'))return;localStorage.removeItem(AP_TEST_SANDBOX_KEY);localStorage.removeItem(AP_TEST_SANDBOX_DATE_KEY);appToast('İzole test kopyası silindi.');R();}
+function deleteAppTestSandbox(){if(apIsTestSandbox()){appAlert('Test alanı etkinken test kopyası silinemez. Önce Gerçek Verilere Dön düğmesine basın.');return;}if(!localStorage.getItem(AP_TEST_SANDBOX_KEY)){appToast('Silinecek test kopyası bulunamadı.');return;}if(!confirm('İzole test kopyası kalıcı olarak silinsin mi? Gerçek apartman kayıtları etkilenmez.'))return;apDeleteSandboxState();localStorage.removeItem(AP_TEST_SANDBOX_DATE_KEY);appToast('İzole test kopyası silindi.');R();}
 function applyAppTestDate(){if(!apIsTestSandbox()){appAlert('Sanal tarihi kullanmadan önce Test Merkezi > İzole Test Çalışma Alanı bölümünden test alanına girin.');return;}const v=document.getElementById('apTestDate')?.value;if(!/^\d{4}-\d{2}-\d{2}$/.test(v||'')){appAlert('Lütfen geçerli bir test tarihi seçin.');return}const dt=new Date(v+'T12:00:00');if(Number.isNaN(dt.getTime())||dt.toISOString().slice(0,10)!==v){appAlert('Lütfen geçerli bir test tarihi seçin.');return}window.__AP_TEST_DATE=v;localStorage.setItem(AP_TEST_SANDBOX_DATE_KEY,v);openAppTests();appToast('Sanal tarih etkin: '+v+' · İzole test verileri üzerinde mali işlemler açık.');}
 function clearAppTestDate(){if(apIsTestSandbox())localStorage.removeItem(AP_TEST_SANDBOX_DATE_KEY);window.__AP_TEST_DATE=null;openAppTests();appToast('Sanal tarih kapatıldı. Cihaz tarihi kullanılıyor.');}
 cleanupStoppedDebtPlans();
