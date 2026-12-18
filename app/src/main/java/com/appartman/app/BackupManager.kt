@@ -26,6 +26,35 @@ class BackupManager(private val context: Context) {
         }
         return base.createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
     }
+
+    fun ensureAppFolders() {
+        listOf("Yedekler", "Belgeler", "Makbuzlar", "Kararlar", "Döküm").forEach { folder(it) }
+    }
+    fun savePrivateDocument(id: String, folderName: String, fileName: String, mime: String, bytes: ByteArray): Uri {
+        require(id.matches(Regex("[A-Za-z0-9_-]{1,100}"))) { "Geçersiz belge kimliği." }
+        require(folderName in setOf("Belgeler", "Makbuzlar", "Kararlar", "Döküm")) { "Geçersiz belge klasörü." }
+        val uri = writePublicFile(folderName, fileName, mime, bytes)
+        prefs.edit().putString("private_doc_$id", "$folderName|$fileName|$mime").apply()
+        return uri
+    }
+    fun documentSize(uri: Uri): Long = DocumentFile.fromSingleUri(context, uri)?.length() ?: 0L
+    fun readPrivateDocument(id: String): ByteArray {
+        val record = prefs.getString("private_doc_$id", null) ?: error("Belge kaydı bulunamadı.")
+        val parts = record.split("|", limit = 3)
+        require(parts.size == 3) { "Belge kaydı bozuk." }
+        val file = folder(parts[0]).findFile(safe(parts[1])) ?: error("Belge dosyası bulunamadı.")
+        return context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() } ?: error("Belge okunamadı.")
+    }
+    fun clearApplicationDocuments() {
+        listOf("Belgeler", "Makbuzlar", "Kararlar", "Döküm").forEach { name ->
+            val dir = folder(name)
+            dir.listFiles().filter { it.isFile }.forEach { file ->
+                check(file.delete()) { "Dosya silinemedi: ${file.name ?: name}" }
+            }
+        }
+        prefs.all.keys.filter { it.startsWith("private_doc_") }.forEach { prefs.edit().remove(it).apply() }
+    }
+
     fun savePrivateBackup(json: String, name: String) { File(privateDir, safe(name)).writeText(json, Charsets.UTF_8) }
     fun readPrivateBackup(name: String): String? { val f=File(privateDir, safe(name)); return if(f.isFile) f.readText(Charsets.UTF_8) else null }
     fun writePublicFile(folderName: String, name: String, mime: String, bytes: ByteArray): Uri =

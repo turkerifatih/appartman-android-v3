@@ -136,6 +136,11 @@ class MainActivity : ComponentActivity() {
                 isAndroid:true,
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
+
+                savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
+                ensureAppFolders:()=>call('ensureAppFolders'),
+                clearAppDataFiles:()=>call('clearAppDataFiles'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),
@@ -182,6 +187,11 @@ class MainActivity : ComponentActivity() {
                 isAndroid:true,
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
+
+                savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
+                ensureAppFolders:()=>call('ensureAppFolders'),
+                clearAppDataFiles:()=>call('clearAppDataFiles'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),

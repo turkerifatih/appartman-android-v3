@@ -28,6 +28,22 @@ class AppBridge(private val activity: Activity, private val storage: BackupManag
         storage.writePublicFile(folder, name, mime(dataUrl), decode(dataUrl))
         "OK"
     }
+
+    @JavascriptInterface fun savePrivateDocument(id: String, documentId: String, dataUrl: String, folderName: String, fileName: String) = run(id) {
+        val mimeType = mime(dataUrl)
+        val uri = storage.savePrivateDocument(documentId, folderName, fileName, mimeType, decode(dataUrl))
+        JSONObject().put("id", documentId).put("size", storage.documentSize(uri))
+    }
+    @JavascriptInterface fun readPrivateDocument(id: String, documentId: String, mimeType: String) = run(id) {
+        val bytes = storage.readPrivateDocument(documentId)
+        "data:${mimeType};base64," + Base64.encodeToString(bytes, Base64.NO_WRAP)
+    }
+    @JavascriptInterface fun ensureAppFolders(id: String) = run(id) { storage.ensureAppFolders(); true }
+    @JavascriptInterface fun clearAppDataFiles(id: String) = run(id) {
+        storage.clearApplicationDocuments()
+        JSONObject().put("success", true).put("message", "Uygulama belgeleri temizlendi.")
+    }
+
     @JavascriptInterface fun saveDecisionDocument(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Kararlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
     @JavascriptInterface fun openSavedDocument(id: String, folderName: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.findPublicFile(folderName,name) ?: error("$folderName klasöründe $name bulunamadı."); activity.runOnUiThread { storage.openFile(uri,contentType,title) }; true }
     @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), mime(dataUrl)); activity.runOnUiThread { storage.shareFile(uri, title) }; true }
