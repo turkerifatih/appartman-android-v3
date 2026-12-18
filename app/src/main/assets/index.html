@@ -2329,7 +2329,7 @@ const AP_TEST_SANDBOX_KEY='appartman_test_sandbox_data_v1';
 const AP_TEST_SANDBOX_ACTIVE_KEY='appartman_test_sandbox_active_v1';
 const AP_TEST_SANDBOX_DATE_KEY='appartman_test_sandbox_date_v1';
 /* Android TEST sandbox state is kept in app-private files, not duplicated in WebView localStorage. */
-const apReadSandboxState=()=>{if(window.AppartmanBackup?.readTestSandboxState){const nativeRaw=window.AppartmanBackup.readTestSandboxState();if(nativeRaw)return nativeRaw;}const legacy=localStorage.getItem(AP_TEST_SANDBOX_KEY);if(legacy&&window.AppartmanBackup?.writeTestSandboxState){window.AppartmanBackup.writeTestSandboxState(legacy);localStorage.removeItem(AP_TEST_SANDBOX_KEY);}return legacy;};
+const apReadSandboxState=()=>{if(window.AppartmanBackup?.readTestSandboxState){const nativeRaw=window.AppartmanBackup.readTestSandboxState();if(nativeRaw)return nativeRaw;}const legacy=localStorage.getItem(AP_TEST_SANDBOX_KEY);if(legacy&&window.AppartmanBackup?.writeTestSandboxState){const migrated=window.AppartmanBackup.writeTestSandboxState(legacy);if(migrated)localStorage.removeItem(AP_TEST_SANDBOX_KEY);}return legacy;};
 const apWriteSandboxState=raw=>{if(window.AppartmanBackup?.writeTestSandboxState){if(!window.AppartmanBackup.writeTestSandboxState(raw))throw new Error('Sanal test verisi uygulama deposuna yazılamadı.');localStorage.removeItem(AP_TEST_SANDBOX_KEY);return true;}apWriteSandboxState(raw);return true;};
 const apDeleteSandboxState=()=>{if(window.AppartmanBackup?.deleteTestSandboxState)window.AppartmanBackup.deleteTestSandboxState();localStorage.removeItem(AP_TEST_SANDBOX_KEY);};
 const apIsTestSandbox=()=>localStorage.getItem(AP_TEST_SANDBOX_ACTIVE_KEY)==='1';
