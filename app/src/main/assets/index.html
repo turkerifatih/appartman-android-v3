@@ -2708,7 +2708,7 @@ window.__APPartmanSerializeState=state=>{
  check(clone);return JSON.stringify(clone);
 };
 
-const save=()=>{if(window.__APPartmanRecoveryPending){showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const inSandbox=apIsTestSandbox(),dateStatus=apDeviceDateStatus(false);if(!inSandbox&&dateStatus.blocked&&apFinancialSnapshotChanged()){appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}try{localStorage.setItem(inSandbox?AP_TEST_SANDBOX_KEY:'apt',window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S));window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);return true}catch(e){try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':'Kayıt yapılamadı. Cihaz depolama alanı dolu olabilir. Önce yedek alıp kullanılmayan belgeleri temizleyin.','Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
+const save=()=>{const inSandbox=apIsTestSandbox(),targetKey=inSandbox?AP_TEST_SANDBOX_KEY:'apt';if(window.__APPartmanRecoveryPending){window.__AP_LAST_SAVE_ERROR={name:'RecoveryPending',message:'Veri kurtarma tamamlanmadan kayıt yapılamaz.',key:targetKey};showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!inSandbox&&dateStatus.blocked&&apFinancialSnapshotChanged()){window.__AP_LAST_SAVE_ERROR={name:'DeviceDateGuard',message:apDateGuardMessage(dateStatus),key:targetKey};appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}let serializedLength=null;try{const serialized=window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S);serializedLength=serialized.length;localStorage.setItem(targetKey,serialized);window.__AP_LAST_SAVE_ERROR=null;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);return true}catch(e){window.__AP_LAST_SAVE_ERROR={name:String(e?.name||'Error'),message:String(e?.message||e),key:targetKey,mode:inSandbox?'SANAL TEST':'GERÇEK VERİ',serializedLength};try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':('Kayıt hatası: '+String(e?.name||'Error')+' · '+String(e?.message||e)+' · Alan: '+targetKey),'Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
 // TEST 16.0.1: Kayıt fonksiyonu sistem tanılaması tarafından da erişilebilir.
 window.save=save;window.__APPartmanGetState=()=>S;window.__APPartmanRender=()=>R();
  if(window.__APPartmanRecoveryPending)setTimeout(showDataRecoveryPrompt,0);
@@ -4264,7 +4264,7 @@ function debtForm(bulkMode){
     S.units=JSON.parse(JSON.stringify(undoSnapshot.units));
     S.audit=JSON.parse(JSON.stringify(undoSnapshot.audit));
     button.dataset.busy='0';button.disabled=false;
-    appAlert('Borçlandırma kaydedilemedi. Hiçbir kayıt oluşturulmadı. Lütfen yeniden deneyin.');return;
+    appAlert('Borçlandırma kaydedilemedi. Hiçbir kayıt oluşturulmadı. Ayrıntı: '+(window.__AP_LAST_SAVE_ERROR?.name||'Bilinmiyor')+' · '+(window.__AP_LAST_SAVE_ERROR?.message||'Kayıt hatası'));return;
    }
    // Yeni/geriye dönük borç kaydı sonrası uygun gecikme tazminatı kartlarını
    // aynı işlem akışında oluştur; günlük motor idempotent olduğundan mükerrer üretmez.
@@ -4703,7 +4703,7 @@ function debtPlanForm(){
    const old=S.debtPlans.length,oldDebts=S.debts.length,oldUnits=JSON.stringify(S.units),oldAudit=JSON.stringify(S.audit||[]);
    eligible.forEach(uid=>{S.debtPlans.push({id:uidn(),acc,name:planName,from,to,amt,unitIds:[uid],payer,exemptUnits:exemptUnits.includes(uid)?[uid]:[],active:true,generatedThrough:{},deletedPeriods:{},history:[],createdAt:Date.now()})});
    processAutomaticDues(true,true);
-   if(save()===false){S.debtPlans.length=old;S.debts.length=oldDebts;S.units=JSON.parse(oldUnits);S.audit=JSON.parse(oldAudit);appAlert('Plan kaydedilemedi. Değişiklikler geri alındı.');return;}
+   if(save()===false){S.debtPlans.length=old;S.debts.length=oldDebts;S.units=JSON.parse(oldUnits);S.audit=JSON.parse(oldAudit);appAlert('Plan kaydedilemedi. Değişiklikler geri alındı. Ayrıntı: '+(window.__AP_LAST_SAVE_ERROR?.name||'Bilinmiyor')+' · '+(window.__AP_LAST_SAVE_ERROR?.message||'Kayıt hatası'));return;}
    const generated=(S.debts||[]).filter(d=>d.kind==='plan-generated'&&d.from===cm()&&(S.debtPlans||[]).some(p=>String(p.id)===String(d.planId)&&p.acc===acc&&eligible.includes(String(d.unitId)))).length;
    cl();R();appToast(`${eligible.length} daire için otomatik plan kaydedildi. Cari dönem için ${generated} borç kaydı oluşturuldu.`,'Geri al',()=>restoreUndoState(undoSnapshot,'Otomatik plan ve oluşturduğu cari dönem borçları geri alındı.'));
   },{requireCheckbox:true,checkboxLabel:'Planın otomatik borçlandırma oluşturmasını onaylıyorum'});
