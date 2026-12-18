@@ -22,6 +22,8 @@ class AppBridge(private val activity: Activity, private val storage: BackupManag
     @JavascriptInterface fun publishBackup(id: String, json: String, name: String) = run(id) { storage.writePublicFile("Yedekler", name, "application/json", json.toByteArray()); JSONObject().put("displayPath", "Telefon/APPartman/Yedekler") }
     @JavascriptInterface fun listBackups(id: String) = run(id) { JSONArray(storage.listPublicFiles("Yedekler", ".json")) }
     @JavascriptInterface fun readBackup(id: String, name: String) = run(id) { storage.readPublicFile("Yedekler", name) ?: storage.readPrivateBackup(name) ?: error("Yedek bulunamadı.") }
+    @JavascriptInterface fun savePrivateDocument(id: String, documentId: String, dataUrl: String, folderName: String, fileName: String) = run(id) { val size=storage.savePrivateDocument(documentId, dataUrl); JSONObject().put("id", documentId).put("size", size) }
+    @JavascriptInterface fun readPrivateDocument(id: String, documentId: String, contentType: String) = run(id) { storage.readPrivateDocument(documentId, contentType) }
     @JavascriptInterface fun saveReceipt(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Makbuzlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
     @JavascriptInterface fun saveDocument(id: String, dataUrl: String, name: String) = run(id) {
         val folder = if (name.startsWith("APT-GDR-", ignoreCase = true)) "Belgeler" else "Döküm"
