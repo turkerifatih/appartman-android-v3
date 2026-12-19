@@ -4126,11 +4126,11 @@ function reversePayment(id){
  const p=S.pays.find(x=>String(x.id)===String(id)&&!x.reversedAt);
  if(!p){cl();R();return}
  const group=apPaymentAllocationGroup(p),activePays=group.filter(x=>!x.reversedAt);
- if(activePays.some(apPrincipalUndoBlocked)){
-  appAlert('Bu tahsilat dağıtımındaki ana borçlardan birine bağlı gecikme tazminatı tahsil edilmiş. Önce ilgili tazminat tahsilatını geri alın; ardından dağıtımın tamamını geri alabilirsiniz.');return;
- }
+ // Bağlı gecikme tazminatı tahsilatları anapara ile birlikte ters kayda alınır.
  const allocationId=p.allocationId||'';
- const linkedFees=allocationId?apFeeEvents().filter(x=>String(x.allocationId||'')===String(allocationId)&&!x.reversedAt):[];
+ const targetIds=new Set(activePays.filter(x=>x.targetId).map(x=>String(x.targetId)));
+ const unitIds=new Set(activePays.map(x=>String(x.u)));
+ const linkedFees=apFeeEvents().filter(x=>x.type==='payment'&&!x.reversedAt&&((allocationId&&String(x.allocationId||'')===String(allocationId))||activePays.some(p=>String(x.principalPaymentId||'')===String(p.id))||(targetIds.has(String(x.sourceId))&&unitIds.has(String(x.unitId)))));
  const linkedCards=[];
  activePays.forEach(item=>{
   if(!item.targetId)return;
@@ -6791,7 +6791,7 @@ function apPaySelectedFees(){
  const rows=apFeeRows(unit,date).filter(x=>paySelectedIds.includes('fee:'+x.key));if(!rows.length||r2(sum(rows.map(x=>x.remaining)))<=0){appAlert('Seçilen tarihte tahsil edilebilir tazminat bakiyesi sıfır veya altında. Daha ileri bir tarih seçin.');return;}
  const total=r2(sum(rows.map(x=>x.remaining)));
  openAppConfirm('Tazminat tahsilatını onaylayın',`${rows.length} tazminat kalemi · ${TL(total)}\nAna borçtan ayrı kaydedilecektir.`,()=>{
-  const added=rows.map(x=>apFeeRecordEvent(unit,x,'payment',x.remaining,date));
+  const added=rows.map(x=>{const principal=S.pays.filter(p=>!p.reversedAt&&String(p.u)===String(unit.id)&&String(p.targetId||'')===String(x.sourceId)).sort((a,b)=>(b.t||0)-(a.t||0))[0];return apFeeRecordEvent(unit,x,'payment',x.remaining,date,{...(principal?{principalPaymentId:principal.id}:{}),linkedPrincipalTargetId:String(x.sourceId)});});
   discardAuditEvent('Gecikme tazminatı tahsilatı',TL(total));
   if(save()===false){added.forEach(apReverseFeeEvent);apFeeEvents().splice(-added.length,added.length);return;}
   paySelectedIds=[];R();appToast('Tazminat tahsilatı kaydedildi.','Geri al',()=>{
