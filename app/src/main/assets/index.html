@@ -4288,7 +4288,7 @@ function vGG(){
    <label class="gg-filter"><span>Tür</span><select aria-label="Gelir gider türü" onchange="ggSet('type',this.value)"><option value="all" ${ggType==='all'?'selected':''}>Tümü</option><option value="gelir" ${ggType==='gelir'?'selected':''}>Gelir</option><option value="gider" ${ggType==='gider'?'selected':''}>Gider</option><option value="opening" ${ggType==='opening'?'selected':''}>Açılış Bakiyesi</option></select></label>
    <button class="gg-pdf unit-pdf-action" onclick="printGG()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 14h8M9 17h6"/></svg><span>PDF</span></button>
   </div>
-  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.feeEvent?`feePaymentDetail('${x.feeEventId}')`:(x.openingBalance?`openingBalanceDetail()`:(x.auto?`paymentDetail('${x.id}')`:`txEdit(S.tx.find(y=>y.id==='${x.id}'))))}">
+  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.feeEvent?'feePaymentDetail(\\''+x.feeEventId+'\\')':(x.openingBalance?'openingBalanceDetail()':(x.auto?'paymentDetail(\\''+x.id+'\\')':'txEdit(S.tx.find(y=>y.id===\\''+x.id+'\\'))'))}">
    ${ggIcon(x.cat,x.type,!!x.auto,!!x.openingBalance)}<div class="gg-info"><div class="gg-name">${esc(x.openingBalance?'Açılış Bakiyesi':(x.cat||'Diğer'))}</div><div class="gg-person">${ggSub(x)||'—'}</div><div class="gg-date">${ggDate(x.d)}</div></div>
    <div class="gg-amount ${x.openingBalance?'opening':x.type==='gider'?'out':'in'}">${ggAmount(x)}</div></article>`).join('')||'<div class="gg-empty">Seçilen dönemde kayıt bulunmuyor.</div>'}</div>
  </div>`;
