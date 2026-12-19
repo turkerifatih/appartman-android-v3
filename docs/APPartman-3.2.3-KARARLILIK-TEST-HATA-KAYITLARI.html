@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>APPartman 3.2.3 – Kararlılık Testi Hata Kayıtları</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1428;--panel:#1d2b43;--panel2:#24364f;--line:#40536d;--text:#edf3fb;--muted:#a9b8ca;--blue:#8fc5f5;--red:#ff7185;--amber:#f0c77a;--green:#63d6a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:16px/1.55 system-ui,sans-serif}header{padding:28px 18px;background:linear-gradient(135deg,#172943,#0d192e);border-bottom:1px solid var(--line)}.wrap{max-width:920px;margin:auto;padding:0 16px}.eyebrow{color:var(--blue);font-weight:700;letter-spacing:.08em;font-size:.8rem}h1{font-size:clamp(1.6rem,4vw,2.2rem);margin:8px 0}.muted,footer{color:var(--muted)}main{padding:22px 0 48px}.notice{background:#182840;border:1px solid #45617e;border-radius:14px;padding:15px 17px;margin:16px 0}.notice strong,h3{color:var(--blue)}.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}.stat,.issue{background:var(--panel);border:1px solid var(--line);border-radius:15px}.stat{padding:12px}.stat b{display:block;font-size:1.4rem}.stat span{font-size:.88rem;color:var(--muted)}.issue{margin:16px 0;overflow:hidden}.head{background:var(--panel2);padding:16px 18px;border-bottom:1px solid var(--line)}.tags{display:flex;gap:8px;flex-wrap:wrap}.tag{font-size:.78rem;font-weight:700;padding:4px 9px;border-radius:99px;background:#4b2935;color:var(--red)}.tag.alt{background:#243d59;color:var(--blue)}h2{font-size:1.15rem;line-height:1.35;margin:8px 0 0}.body{padding:17px 18px}h3{font-size:.95rem;margin:15px 0 6px}h3:first-child{margin-top:0}li{margin:5px 0}ul,ol{padding-left:22px}.expected{border-left:3px solid var(--green);background:#17352f;padding:10px 13px;border-radius:0 10px 10px 0;margin-top:12px}.example{background:#111e33;border:1px solid #344a66;border-radius:12px;padding:12px 14px;margin:12px 0}.red{color:var(--red)}.amber{color:var(--amber)}.money{font-weight:750;font-variant-numeric:tabular-nums}footer{border-top:1px solid var(--line);padding:18px 0 28px;font-size:.88rem}@media(max-width:600px){.summary{grid-template-columns:1fr}.body{padding:15px}}@media print{body{background:#fff;color:#111}header,.head{background:#eef3f8;color:#111}.notice,.stat,.issue,.example{background:#fff;color:#111;border-color:#bbb}.muted,footer{color:#444}.expected{background:#f1faf5;color:#111}.issue{break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="wrap"><div class="eyebrow">APPartman · 3.2.3 TEST</div><h1>Kararlılık Testi – Hata Kayıtları</h1><p class="muted">Gözlem ve beklenen sonuçların toplu kaydı · 20.12.2026</p></div></header>
+<main class="wrap">
+<div class="notice"><strong>Çalışma sınırı:</strong> Bu belge yalnızca test bulgularını kayıt altına alır. APK, uygulama HTML'si ve kaynak kodunda değişiklik yapılmamıştır. Yeni bulgular bu belgeye eklenerek devam edilecektir.</div>
+<section class="summary"><div class="stat"><b>3</b><span>Kaydedilen hata bulgusu</span></div><div class="stat"><b>3</b><span>İlgili ekran / işlev</span></div><div class="stat"><b>0</b><span>APK veya uygulama kodu değişikliği</span></div></section>
+
+<article class="issue"><div class="head"><div class="tags"><span class="tag">HATA 01</span><span class="tag alt">Gecikme tazminatı · Tahsilat sonrası</span></div><h2>Vade içinde tahsil edilen gecikme tazminatı tamamen ortadan kalkmıyor</h2></div><div class="body">
+<h3>Test akışı</h3><ol><li>Dairenin vadesi geçmiş anapara borcu ve buna bağlı gecikme tazminatı bulunuyor.</li><li>Borç Seçerek Tahsilat ekranına giriliyor.</li><li>Tahsilat tarihi, ilgili borcun vade tarihi içerisinde olacak şekilde seçiliyor.</li><li>Tahsilat önizlemesinde gecikme tazminatı kalkıyor.</li><li>Tahsilat kaydediliyor.</li><li>Bağımsız Bölümler ekranındaki daire detayında anapara görünmüyor; ancak gecikme tazminatı tutarı görünmeye devam ediyor.</li><li>Tahsilat ekranına yeniden girildiğinde gecikme tazminatı tekrar listeleniyor.</li></ol>
+<h3>Gözlenen sonuç</h3><p>Önizlemede kaldırılan gecikme tazminatı kayıt sonrasında daire detayında kalıyor ve tahsilat listesine yeniden geliyor.</p>
+<div class="expected"><strong>Beklenen sonuç</strong><p>Vade içerisinde tahsilat yapıldığında ilgili gecikme tazminatı tamamen ortadan kalkmalı; kayıt sonrasında daire detayında ve yeniden açılan tahsilat ekranında tekrar görünmemelidir.</p></div>
+<p class="muted">Ekran görüntüleri: Bağımsız Bölüm 1 detay penceresi ve Borç Seçerek Tahsilat ekranı.</p></div></article>
+
+<article class="issue"><div class="head"><div class="tags"><span class="tag">HATA 02</span><span class="tag alt">Hesap Hareketleri · Tam / kısmi tahsilat</span></div><h2>Gecikme tazminatı tahsilatları Hesap Hareketleri listesinde görünmüyor</h2></div><div class="body">
+<h3>Gözlenen sonuç</h3><ul><li>Gecikme tazminatının tamamı tahsil edildiğinde bu tahsilat için hesap hareketi görünmüyor.</li><li>Gecikme tazminatının bir kısmı tahsil edildiğinde de hareket kaydı görünmüyor.</li><li>Anapara tahsilatları listelenirken gecikme tazminatı tahsilatları eksik kalıyor.</li></ul>
+<h3>Beklenen sonuç</h3><ul><li>Tam gecikme tazminatı tahsilatı ayrı ve izlenebilir bir hesap hareketi olarak gösterilmeli.</li><li>Kısmi tahsilat, tahsil edilen gerçek tutar üzerinden hareket olarak gösterilmeli.</li><li>Hareket kaydında daire, borçlu, tarih ve tutar doğru olmalı.</li><li>Hesap ekstresi ve PDF çıktısında da bu tahsilatlar yer almalı.</li></ul>
+<p class="muted">Ekran görüntüsü: Hesap Hareketleri listesi.</p></div></article>
+
+<article class="issue"><div class="head"><div class="tags"><span class="tag">HATA 03</span><span class="tag alt">Bağımsız Bölümler · Borç toplamı</span></div><h2>Bağımsız Bölümler listesindeki borç tutarı gecikme tazminatını içermiyor</h2></div><div class="body">
+<h3>Gözlenen örnek</h3><p>1 numaralı dairenin kartında borç <span class="money red">4.500,00 TL</span> olarak görünüyor.</p>
+<div class="example"><p>Anapara: <span class="money">4.500,00 TL</span></p><p>Gecikme tazminatı: <span class="money amber">46,67 TL</span></p><hr><p>Olması gereken toplam: <span class="money red">4.546,67 TL</span></p></div>
+<p>Önceki daire detayındaki Hesap Özeti ekranında aynı borç, gecikme tazminatı dahil 4.546,67 TL görünüyordu. Bağımsız Bölümler kartında ise yalnızca anapara gösteriliyor.</p>
+<div class="expected"><strong>Beklenen sonuç</strong><p>Bağımsız Bölümler sayfasındaki daire kartı, ödenmemiş anapara borçları ile geçerli gecikme tazminatlarının toplamını göstermelidir.</p></div>
+<p class="muted">Ekran görüntüsü: Bağımsız Bölümler listesi.</p></div></article>
+
+<div class="notice"><strong>Birlikte değerlendirme:</strong> Üç bulgu da gecikme tazminatının hesaplanması, tahsil edilmesi ve farklı ekranlarda gösterilmesiyle ilişkilidir. Düzeltme aşamasında daire detayı, tahsilat seçimi, hesap hareketleri ve bağımsız bölüm toplamlarının aynı veriyle tutarlı çalışması birlikte incelenmelidir. Bu not kök neden tespiti değildir; ortak inceleme başlığıdır.</div>
+<footer>APPartman 3.2.3 KARARLILIK TESTİ · Bu belge test kayıtları içindir; uygulama dosyası veya teknik değişiklik paketi değildir.</footer>
+</main></body></html>
