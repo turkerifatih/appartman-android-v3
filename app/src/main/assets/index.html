@@ -3294,7 +3294,7 @@ function paymentDebtorName(pay){
  return who(unit,pay.d||td()).name||'—';
 }
 const activePays=()=>S.pays.filter(p=>!p.reversedAt);
-const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime}))].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
+const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime})),...apFeeEvents().filter(e=>e.type==='payment'&&!e.reversedAt).map(e=>({id:e.id,feeEventId:e.id,type:'gelir',cat:'Gecikme Tazminatı',acc:e.acc||'Genel Gider',u:e.unitId,who:'Daire '+(S.units.find(u=>String(u.id)===String(e.unitId))?.no||'—'),desc:'Gecikme tazminatı tahsilatı · '+String(e.month||''),a:e.amount,d:String(e.date||''),t:e.createdAt||Date.now(),auto:2}))].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
 const tot=(t,type,pre='')=>sum((Array.isArray(t)?t:[]).filter(x=>x&&x.type===type&&String(x.d||'').startsWith(String(pre||''))).map(x=>num(x.a)));
 // Kasa bakiyesi: açılış bakiyesi + tüm tahsilat/gelirler - tüm giderler.
 // Rapor dönemi filtresinden bağımsızdır ve ana sayfadaki kasa hesabıyla aynıdır.
@@ -4066,6 +4066,18 @@ function ggIcon(cat,type,isCollection=false,isOpening=false){
  return `<span class="gg-icon ${incoming?'income':'expense'}"><svg ${st}>${body}</svg></span>`;
 }
 
+function feeEventDetail(id){
+ const ev=apFeeEvents().find(x=>String(x.id)===String(id)&&x.type==='payment'&&!x.reversedAt);if(!ev)return;
+ const u=S.units.find(x=>String(x.id)===String(ev.unitId));
+ const host=document.getElementById('sh');
+ host.innerHTML='<div class="bk" onclick="cl()"></div><div class="sheet file-detail-sheet"><h3>Gecikme Tazminatı Tahsilatı · '+TL(ev.amount)+'</h3><div class="file-detail-line"><span>İşlem türü</span><b>Gecikme tazminatı tahsilatı</b></div><div class="file-detail-line"><span>Tarih</span><b>'+fileDate(ev.date)+'</b></div><div class="file-detail-line"><span>Kişi / daire</span><b>'+esc(u?'Daire '+(u.no||'—'):'Bağımsız bölüm bulunamadı')+'</b></div><div class="file-detail-line"><span>Borç kalemi</span><b>'+esc(ev.acc==='Genel Gider'?'Aidat':ev.acc||'—')+'</b></div><div class="file-detail-line"><span>Dönem</span><b>'+esc(ev.month||'—')+'</b></div><div class="file-detail-actions"><button class="b r" onclick="reverseFeeEventFromMovement(\''+esc(ev.id)+'\')">İşlemi Geri Al</button><button class="b o" onclick="cl()">Kapat</button></div></div>';
+}
+function reverseFeeEventFromMovement(id){
+ const ev=apFeeEvents().find(x=>String(x.id)===String(id)&&x.type==='payment'&&!x.reversedAt);if(!ev)return;
+ apReverseFeeEvent(ev);ev.reversalReason='Hesap hareketlerinden geri alındı';
+ if(save()===false){delete ev.reversedAt;delete ev.reversalReason;apReapplyFeeEvent(ev);appAlert('Gecikme tazminatı tahsilatı geri alınamadı.');return;}
+ cl();R();appToast('Gecikme tazminatı tahsilatı geri alındı.');
+}
 function paymentDetail(id){
  const p=S.pays.find(x=>String(x.id)===String(id)&&!x.reversedAt);
  if(!p)return;
@@ -4189,7 +4201,7 @@ function vGG(){
    <label class="gg-filter"><span>Tür</span><select aria-label="Gelir gider türü" onchange="ggSet('type',this.value)"><option value="all" ${ggType==='all'?'selected':''}>Tümü</option><option value="gelir" ${ggType==='gelir'?'selected':''}>Gelir</option><option value="gider" ${ggType==='gider'?'selected':''}>Gider</option><option value="opening" ${ggType==='opening'?'selected':''}>Açılış Bakiyesi</option></select></label>
    <button class="gg-pdf unit-pdf-action" onclick="printGG()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 14h8M9 17h6"/></svg><span>PDF</span></button>
   </div>
-  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.openingBalance?`openingBalanceDetail()`:(x.auto?`paymentDetail('${x.id}')`:`txEdit(S.tx.find(y=>y.id==='${x.id}'))`)}">
+  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.openingBalance?`openingBalanceDetail()`:(x.feeEventId?`feeEventDetail('${x.feeEventId}')`:x.auto?`paymentDetail('${x.id}')`:`txEdit(S.tx.find(y=>y.id==='${x.id}'))`)}">
    ${ggIcon(x.cat,x.type,!!x.auto,!!x.openingBalance)}<div class="gg-info"><div class="gg-name">${esc(x.openingBalance?'Açılış Bakiyesi':(x.cat||'Diğer'))}</div><div class="gg-person">${ggSub(x)||'—'}</div><div class="gg-date">${ggDate(x.d)}</div></div>
    <div class="gg-amount ${x.openingBalance?'opening':x.type==='gider'?'out':'in'}">${ggAmount(x)}</div></article>`).join('')||'<div class="gg-empty">Seçilen dönemde kayıt bulunmuyor.</div>'}</div>
  </div>`;
