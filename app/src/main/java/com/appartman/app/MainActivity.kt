@@ -152,7 +152,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
               };
               const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
@@ -203,7 +203,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
               const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
@@ -215,7 +215,7 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript(script, null)
     }
 
-    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Döküm") {
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Dökümler") {
         runOnUiThread {
             val renderer = WebView(this)
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())

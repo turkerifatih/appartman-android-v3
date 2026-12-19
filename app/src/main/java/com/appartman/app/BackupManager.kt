@@ -17,22 +17,26 @@ class BackupManager(private val context: Context) {
     private fun root(): DocumentFile { val uri=treeUri() ?: error("Önce APPartman klasörünü seçerek erişim izni verin."); return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.") }
     private fun folder(name: String): DocumentFile {
         val base = root()
-        base.findFile(name)?.takeIf { it.isDirectory }?.let { return it }
-        if (name == "Döküm") {
-            val legacy = base.findFile("Doküman")?.takeIf { it.isDirectory }
-            if (legacy != null && legacy.renameTo("Döküm")) {
-                base.findFile("Döküm")?.takeIf { it.isDirectory }?.let { return it }
+        val canonical = if (name == "Döküm") "Dökümler" else name
+        base.findFile(canonical)?.takeIf { it.isDirectory }?.let { return it }
+        if (canonical == "Dökümler") {
+            // Keep existing user files: migrate the old singular folder instead of creating a second one.
+            val legacy = listOf("Döküm", "Doküman").firstNotNullOfOrNull { old ->
+                base.findFile(old)?.takeIf { it.isDirectory }
+            }
+            if (legacy != null && legacy.renameTo("Dökümler")) {
+                base.findFile("Dökümler")?.takeIf { it.isDirectory }?.let { return it }
             }
         }
-        return base.createDirectory(name) ?: error("$name klasörü oluşturulamadı.")
+        return base.createDirectory(canonical) ?: error("$canonical klasörü oluşturulamadı.")
     }
 
     fun ensureAppFolders() {
-        listOf("Yedekler", "Belgeler", "Makbuzlar", "Kararlar", "Döküm").forEach { folder(it) }
+        listOf("Yedekler", "Belgeler", "Makbuzlar", "Kararlar", "Dökümler").forEach { folder(it) }
     }
     fun savePrivateDocument(id: String, folderName: String, fileName: String, mime: String, bytes: ByteArray): Uri {
         require(id.matches(Regex("[A-Za-z0-9_-]{1,100}"))) { "Geçersiz belge kimliği." }
-        require(folderName in setOf("Belgeler", "Makbuzlar", "Kararlar", "Döküm")) { "Geçersiz belge klasörü." }
+        require(folderName in setOf("Belgeler", "Makbuzlar", "Kararlar", "Döküm", "Dökümler")) { "Geçersiz belge klasörü." }
         val uri = writePublicFile(folderName, fileName, mime, bytes)
         prefs.edit().putString("private_doc_$id", "$folderName|$fileName|$mime").apply()
         return uri
@@ -46,7 +50,7 @@ class BackupManager(private val context: Context) {
         return context.contentResolver.openInputStream(file.uri)?.use { it.readBytes() } ?: error("Belge okunamadı.")
     }
     fun clearApplicationDocuments() {
-        listOf("Belgeler", "Makbuzlar", "Kararlar", "Döküm").forEach { name ->
+        listOf("Belgeler", "Makbuzlar", "Kararlar", "Dökümler").forEach { name ->
             val dir = folder(name)
             dir.listFiles().filter { it.isFile }.forEach { file ->
                 check(file.delete()) { "Dosya silinemedi: ${file.name ?: name}" }
