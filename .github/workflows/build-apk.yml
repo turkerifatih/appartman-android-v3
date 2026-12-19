@@ -27,6 +27,30 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate embedded JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+          if (!scripts.length) throw new Error('No inline script blocks found');
+          let checked = 0;
+          for (let i = 0; i < scripts.length; i++) {
+            const attrs = scripts[i][1] || '';
+            if (/type\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json|text\\/template)/i.test(attrs)) continue;
+            const code = scripts[i][2] || '';
+            if (!code.trim()) continue;
+            try { new vm.Script(code, { filename: 'index.html:inline-script-' + (i + 1) }); checked++; }
+            catch (error) {
+              console.error('JavaScript syntax error in script block', i + 1);
+              console.error(error.stack);
+              process.exit(1);
+            }
+          }
+          console.log('Validated', checked, 'inline JavaScript blocks.');
+          NODE
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
