@@ -3236,18 +3236,27 @@ function ledgerForUnit(u,a){
  chartNames.forEach(chartName=>{
   const sameName=p=>!named||sameDebtName(p.name,chartName);
   const pays=accountPays.filter(sameName),targeted=pays.filter(x=>x.targetId),general=pays.filter(x=>!x.targetId);
-  let targetedSurplus=0;
+  const targetedSurplus=[];
   targeted.forEach(p=>{
    const target=items.find(x=>(x.sourceId+'-'+u.id+'-'+x.m)===p.targetId&&sameName({name:x.name}));
    let left=num(p.a);
    if(target&&target.due>0){const used=Math.min(left,Math.max(0,r2(target.due-target.paid)));if(used>0){target.paid=r2(target.paid+used);(target.pl=target.pl||[]).push({a:used,d:p.d||''});left=r2(left-used);}}
-   if(left>0.009)targetedSurplus=r2(targetedSurplus+left);
+   // Muafiyetle kaldırılan hedef borcun tahsilatı veya hedef borç fazlası,
+   // aynı dairenin aynı hesap türündeki diğer açık borçlarına otomatik mahsup edilir.
+   if(left>0.009)targetedSurplus.push({left:r2(left),d:p.d||'',t:p.t||0});
   });
   general.sort((p,q)=>String(p.d||'').localeCompare(String(q.d||''))||(p.t||0)-(q.t||0));
   let remaining=0;
   const chartItems=named?items.filter(x=>sameDebtName(x.name,chartName)):items;
-  general.forEach(p=>{let left=num(p.a);chartItems.forEach(x=>{if(left<=0||!(x.due>0))return;const open=Math.max(0,r2(x.due-x.paid));if(open<=0)return;const used=Math.min(left,open);x.paid=r2(x.paid+used);(x.pl=x.pl||[]).push({a:used,d:p.d||''});left=r2(left-used);});remaining=r2(remaining+left);});
-  creditByName[chartName]=r2(remaining+targetedSurplus);
+  const applyCredit=(p)=>{
+   let left=num(p.left??p.a);
+   chartItems.forEach(x=>{if(left<=0||!(x.due>0))return;const open=Math.max(0,r2(x.due-x.paid));if(open<=0)return;const used=Math.min(left,open);x.paid=r2(x.paid+used);(x.pl=x.pl||[]).push({a:used,d:p.d||''});left=r2(left-used);});
+   return r2(left);
+  };
+  general.forEach(p=>{remaining=r2(remaining+applyCredit(p));});
+  targetedSurplus.sort((p,q)=>String(p.d||'').localeCompare(String(q.d||''))||(p.t||0)-(q.t||0));
+  targetedSurplus.forEach(p=>{remaining=r2(remaining+applyCredit(p));});
+  creditByName[chartName]=remaining;
  });
  // Gecikme tazminatı ve iadeler, alt çizelge ayrımı olmayan genel bakiyeye yazılır.
   const refunds=r2((S.refunds||[]).filter(x=>String(x.unitId)===String(u.id)&&x.acc===a&&!x.reversedAt).reduce((v,x)=>v+num(x.amount),0));
