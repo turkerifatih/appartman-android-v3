@@ -1528,7 +1528,7 @@ html body #app .debt-hub .debt-hub-card span{font-size:14px!important;line-heigh
 #app #editDebtList .borc-item.debt-pick-card .debt-amount-breakdown>small{
   text-align:right!important;
 }
-</style>
+.unit-balances .unit-late-fee-note{color:#e9b56c;font-size:9px;font-style:normal;line-height:1.15}.unit-account-row.unit-late-fee-row{font-weight:650}.pay-select-compact .pay-action-panel{position:sticky!important;z-index:2!important;left:auto!important;right:auto!important;bottom:0!important;margin:12px 0 8px!important;width:100%!important;box-sizing:border-box!important;padding:10px!important;display:flex!important;align-items:flex-end!important;gap:9px!important;background:#17263bed!important;border:1px solid #40536d!important;border-radius:15px!important;box-shadow:0 5px 16px #0004!important;backdrop-filter:blur(10px)!important}.pay-select-compact .pay-action-panel .pay-field{flex:1 1 0!important;min-width:0!important;margin:0!important}.pay-select-compact .pay-action-panel .pay-field input{height:42px!important;min-height:42px!important}.pay-select-compact .pay-action-panel .pay-primary{flex:1 1 0!important;width:auto!important;min-width:0!important;min-height:42px!important;height:42px!important;padding:0 12px!important}.pay-select-compact{padding-bottom:24px!important}.pay-select-compact .pay-debt-list{padding-bottom:0!important}</style>
 <script>window.APPartmanBuild={versionName:'3.2.3',versionCode:32300,includeTests:true};</script>
 </head><body><script>
 const AP_ERROR_LOG_KEY='appartman_critical_error_logs_v1';
@@ -3846,10 +3846,10 @@ function unitOpen(id){
  const row=(a)=>{
   const b=x.by[a]||{debt:0,credit:0};
   const debt=Number(b.debt||0),credit=Number(b.credit||0);
-  const displayDebt=a==='Ek Ödeme'?debt:debt;
+  const displayDebt=debt;
   const dc=debt>0?'udebt':'uzero',cc=credit>0?'ucredit':'uzero';
   const fee=lateFeeAccountTotal(u,a);
-  return `<div class="unit-account-row"><span>${a}</span><b class="${cc}">${TL(credit)}</b><b class="${dc}">${TL(displayDebt+fee)}</b></div>${fee>0?`<div class="unit-account-row" style="grid-template-columns:1fr auto auto;padding-top:0;color:#e9b56c"><span>↳ Gecikme tazminatı</span><b></b><b>${TL(fee)}</b></div>`:''}`;
+  return `<div class="unit-account-row"><span>${a}</span><b class="${cc}">${TL(credit)}</b><b class="${dc}">${TL(displayDebt)}</b></div>${fee>0?`<div class="unit-account-row unit-late-fee-row" style="grid-template-columns:1fr auto auto;padding-top:0;color:#e9b56c"><span>↳ Gecikme tazminatı</span><b></b><b>${TL(fee)}</b></div>`:''}`;
  };
  const h=who(u);
  $('#sh').innerHTML=`<div class="unit-modal-backdrop" onclick="if(event.target===this)cl()"><section class="unit-modal" role="dialog" aria-modal="true" aria-label="Bağımsız bölüm detayları">
@@ -4046,7 +4046,9 @@ function vDaire(){
   <div class="units-list">${sortU().map(u=>{
    const h=who(u),x=unitAmounts(u);
    const credit=x.credit>0?`<strong class="credit">+${TL(x.credit)}</strong>`:`<strong class="zero">${TL(0)}</strong>`;
-   const debt=x.debt>0?`<strong class="debt">−${TL(x.debt)}</strong>`:`<strong class="zero">${TL(0)}</strong>`;
+   const totalLateFee=lateFeeBreakdown(u).total;
+   const totalDebt=r2(x.debt+totalLateFee);
+   const debt=totalDebt>0?`<strong class="debt">−${TL(totalDebt)}</strong>${totalLateFee>0?`<em class="unit-late-fee-note">Gecikme tazminatı dâhil</em>`:''}`:`<strong class="zero">${TL(0)}</strong>`;
    return `<button class="unit-card" onclick="unitOpen('${u.id}')">
     <span class="unit-no">${esc(u.no||'—')}</span>
     <span class="unit-person ${h.name?'':'empty'}"><b>${esc(h.name||'Malik bilgisi yok')}</b><small>Malik</small></span>
