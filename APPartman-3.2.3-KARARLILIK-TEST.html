@@ -997,7 +997,8 @@ html body #app .pay-hero{padding:0 0 4px!important}
 html body #app .pay-method,html body #app .debt-hub-card,html body #app .borc-action{border-radius:18px!important;min-height:76px!important;padding:12px 14px!important;display:flex!important;align-items:center!important;text-align:left!important;gap:12px!important}
 html body #app .borc-action{justify-content:space-between!important;font-size:15px!important;font-weight:800!important}
 html body #app .borc-action::after{content:'›';font-size:25px;line-height:1;opacity:.7;flex:none}
-html body #app .pay-method-title,html body #app .debt-hub-card b{font-size:15px!important;font-weight:800!important}html body #app .pay-method-desc,html body #app .debt-hub-card span{font-size:11.5px!important;line-height:1.3!important}
+html body #app .pay-method-title,html body #app .debt-hub-card b{font-size:15px!important;font-weight:800!important}
+html body #app .pay-method-desc,html body #app .debt-hub-card span{font-size:11.5px!important;line-height:1.3!important}
 html body #app .pay-methods,html body #app .borc-actions{gap:10px!important}
 html body #app .unit-card,html body #app .gg-row,html body #app .borc-item,html body #app .cz-unit,html body #app .settings-category{border-radius:14px!important}
 html body #app .unit-card,html body #app .gg-row{padding:8px 10px!important}
@@ -1996,7 +1997,8 @@ QRRSBlock.RS_BLOCK_TABLE = [
 	[19, 45, 15, 26, 46, 16],
 
 	// 30
-	[5, 145, 115, 10, 146, 116],	[19, 75, 47, 10, 76, 48],
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
 	[15, 54, 24, 25, 55, 25],
 	[23, 45, 15, 25, 46, 16],
 
@@ -2995,7 +2997,8 @@ function planEffectiveEnd(p,period){const c=planConfigAt(p,period),stop=planStop
 /* TEST 15.8.7 – Ek Ödeme / Demirbaş alt kalem adı (en fazla 30 karakter). Boş ad = adsız tek kalem. */
 const NAMED_ACCS=['Ek Ödeme','Demirbaş'],DEBT_NAME_MAX=30;
 const cleanDebtName=(v,acc)=>NAMED_ACCS.includes(acc)?String(v==null?'':v).replace(/\s+/g,' ').trim().slice(0,DEBT_NAME_MAX):'';
-function hasActiveChart(acc){const current=cm();const manual=borcRecords().some(x=>x.acc===acc&&!String(x.name||'').trim());const plan=(S.debtPlans||[]).some(p=>p.acc===acc&&!String(p.name||'').trim()&&p.active!==false&&!p.stopFrom&&String(p.from||'')<=current&&(!p.to||String(p.to)>=current));return manual||plan;}const sameDebtName=(a,b)=>String(a||'').trim().toLocaleLowerCase('tr-TR')===String(b||'').trim().toLocaleLowerCase('tr-TR');
+function hasActiveChart(acc){const current=cm();const manual=borcRecords().some(x=>x.acc===acc&&!String(x.name||'').trim());const plan=(S.debtPlans||[]).some(p=>p.acc===acc&&!String(p.name||'').trim()&&p.active!==false&&!p.stopFrom&&String(p.from||'')<=current&&(!p.to||String(p.to)>=current));return manual||plan;}
+const sameDebtName=(a,b)=>String(a||'').trim().toLocaleLowerCase('tr-TR')===String(b||'').trim().toLocaleLowerCase('tr-TR');
 const accLabelOf=a=>a==='Genel Gider'?'Aidat':a;
 const debtNameTag=n=>n?' · '+esc(n):'';
 function newAutoStats(){return{created:{},createdTotal:0,exempt:0,collected:{},collectedAmt:{},collectedTotal:0,collectedAmtTotal:0,conflicts:0,errors:0,periods:[]}}
@@ -3994,7 +3997,8 @@ const UNIT_REPORT_LOGO='data:image/jpeg;base64,UklGRmCtAABXRUJQVlA4WAoAAAAgAAAA/
 
 async function showUnitReportPdf(svg,fileName,title,folderName='Dökümler'){
  if(!document.getElementById('apPdfLoaderAnimationStyle')){const st=document.createElement('style');st.id='apPdfLoaderAnimationStyle';st.textContent='@keyframes receiptSpin{to{transform:rotate(360deg)}}';document.head.appendChild(st);}
- if(!await requireAndroidFileAccess())return; const wait=document.createElement('div');wait.id='unitReportPdfBuildLoader';wait.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(3,9,22,.78);display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center';wait.innerHTML='<div style="background:#1d2b40;border:1px solid #536783;border-radius:18px;padding:22px;max-width:300px;width:100%"><div style="width:34px;height:34px;border:4px solid #71839e;border-top-color:#d8b3ed;border-radius:50%;margin:0 auto 13px;animation:receiptSpin .8s linear infinite"></div><b>PDF hazırlanıyor</b><div style="font-size:13px;opacity:.8;margin-top:7px">Belge yerel PDF olarak kaydediliyor ve açılıyor…</div></div>';document.body.appendChild(wait);
+ if(!await requireAndroidFileAccess())return;
+ const wait=document.createElement('div');wait.id='unitReportPdfBuildLoader';wait.style.cssText='position:fixed;inset:0;z-index:100001;background:rgba(3,9,22,.78);display:flex;align-items:center;justify-content:center;padding:20px;color:#fff;text-align:center';wait.innerHTML='<div style="background:#1d2b40;border:1px solid #536783;border-radius:18px;padding:22px;max-width:300px;width:100%"><div style="width:34px;height:34px;border:4px solid #71839e;border-top-color:#d8b3ed;border-radius:50%;margin:0 auto 13px;animation:receiptSpin .8s linear infinite"></div><b>PDF hazırlanıyor</b><div style="font-size:13px;opacity:.8;margin-top:7px">Belge yerel PDF olarak kaydediliyor ve açılıyor…</div></div>';document.body.appendChild(wait);
  try{
   const pdfName=String(fileName||'APPartman_Belge').replace(/\.(png|jpe?g|webp|pdf)$/i,'')+'.pdf';
   const exportPdf=window.AppartmanBackup?.saveSvgPdfAndOpen||window.AppartmanNative?.saveSvgPdfAndOpen||window.__APPartmanPdfExport;
@@ -4993,7 +4997,8 @@ function editMultipleDebtPlans(plans){
  const selectedPlanRows=entries.map(x=>`<div class="plan-bulk-unit-row">Daire ${esc(x.u.no)} · ${esc((()=>{const h=who(x.u,cm()+'-01'),c=planConfigAt(x.p,cm());return c.payer==='Kiracı'?(h.tenant||h.name||'—'):(h.name||'—')})())}</div>`).join('');
  const endValue=entries.every(x=>(planConfigAt(x.p,nextMonth(cm())).to||'')===(planConfigAt(entries[0].p,nextMonth(cm())).to||''))?(to||''):'Süresiz';
  const planExemptStates=entries.map(x=>(planConfigAt(x.p,nextMonth(cm())).exemptUnits||[]).map(String).includes(x.uid));
- if(!planExemptStates.every(v=>v===planExemptStates[0])){appAlert('Toplu plan düzenlemede seçilen planların muafiyet durumları aynı olmalıdır.');return;} const bulkPlanExempt=planExemptStates[0];
+ if(!planExemptStates.every(v=>v===planExemptStates[0])){appAlert('Toplu plan düzenlemede seçilen planların muafiyet durumları aynı olmalıdır.');return;}
+ const bulkPlanExempt=planExemptStates[0];
  $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet debt-sheet debt-edit-compact plan-bulk-edit">
  <h3>Seçili Planları Düzenle</h3>
  <p class="debt-term-note">Tutar değişikliği cari dönemden itibaren uygulanır. Bitiş dönemi değişikliği bir sonraki dönemden itibaren uygulanır.</p>
@@ -5992,7 +5997,8 @@ window.__APPartmanRestoreBackupDocuments=async(documents,backupName)=>{
  // The caller applies these references by walking the restored state in the same deterministic order.
  window.__APPartmanRestoredDocumentQueue=documents.map(item=>({id:item.restoredId,mime:item.mime,size:Number(item.sizeBytes)||0,storage:'app-private'}));
 };
-window.__APPartmanAttachRestoredDocumentRefs=async state=>{ const queue=window.__APPartmanRestoredDocumentQueue||[];let index=0;
+window.__APPartmanAttachRestoredDocumentRefs=async state=>{
+ const queue=window.__APPartmanRestoredDocumentQueue||[];let index=0;
  await apWalkDocumentRefs(state,async(owner,key,ref)=>{const next=queue[index++];if(next)owner[key+'Ref']=next;});
  window.__APPartmanRestoredDocumentQueue=[];
 };
@@ -6991,7 +6997,8 @@ function apReconcileFeeCardsAfterPrincipalPayment(unit,debt,date,opts={}){
  // veya öncesinde ise o borcun henüz gecikmeye düşmemiş dönemi baştan kurulur.
  const keepBefore=dueDate&&String(date)<=String(dueDate)?[]:before.filter(row=>String(row.date)<String(date));
  const snapshot={card,dailyRows:before,status:card.status,gross:card.gross,lastAccruedDate:card.lastAccruedDate,checkpoint:card.checkpoint?{...card.checkpoint}:card.checkpoint};
- card.dailyRows=keepBefore;card.status='active';delete card.closedAt;delete card.principalSettledAt;card.gross=apFeeCardGross(card);card.lastAccruedDate=keepBefore.length?keepBefore[keepBefore.length-1].date:null; if(!opts.deferEngine){try{processLateFeeDailyAccrual(td(),{noSave:true});}catch(e){apLogError('principal-retro-engine',e);}}
+ card.dailyRows=keepBefore;card.status='active';delete card.closedAt;delete card.principalSettledAt;card.gross=apFeeCardGross(card);card.lastAccruedDate=keepBefore.length?keepBefore[keepBefore.length-1].date:null;
+ if(!opts.deferEngine){try{processLateFeeDailyAccrual(td(),{noSave:true});}catch(e){apLogError('principal-retro-engine',e);}}
  card.gross=apFeeCardGross(card);card.lastAccruedDate=card.dailyRows.length?card.dailyRows[card.dailyRows.length-1].date:null;
  return {changed:1,snapshots:[snapshot]};
 }

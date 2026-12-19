@@ -1,5 +1,5 @@
-Source: APPartman-2.4.4-TEST.html
+Source: APPartman-3.2.3-KARARLILIK-TEST.html
 Copied to: app/src/main/assets/index.html
-SHA-256: edf89793dc1ffae5d47da7923709ca145b7fe75ab206ae39cea8ea9eb4e416c9
-Bytes: 1166129
+SHA-256: 3cafab84a0834ea5c8231a5b9625387640a32d697a0f4ea34743df844da0c72f
+Bytes: 1842067
 Byte-for-byte copy; not edited.

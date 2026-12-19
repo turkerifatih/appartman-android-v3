@@ -2,9 +2,9 @@
 
 Temiz Android/WebView başlangıç projesi. Eski Android kaynak kodu taşınmamıştır.
 
-- HTML başlangıç kaynağı: APPartman 2.4.4 TEST (byte-for-byte kopya)
-- Android versionName: `3.0.0`
-- Android versionCode: `30000`
+- HTML kaynak dosyası: APPartman 3.2.3 KARARLILIK TEST
+- Android versionName: `3.2.3`
+- Android versionCode: `30203`
 - Debug applicationId: `com.appartman.app.v3test`
 - Release applicationId: `com.appartman.app` (eski V2 uygulamasından bağımsız paket kimliği)
 
@@ -13,7 +13,7 @@ Temiz Android/WebView başlangıç projesi. Eski Android kaynak kodu taşınmam�
 - `MainActivity.kt`: WebView, güvenli yerel asset yükleme, Android geri tuşu ve dosya seçici.
 - `AppBridge.kt`: HTML'nin kullandığı dar kapsamlı JavaScript/Kotlin API'si.
 - `BackupManager.kt`: SAF klasör erişimi, uygulama içi kurtarma yedeği, yedek ve makbuz dosyaları.
-- `app/src/main/assets/index.html`: APPartman 2.4.4 TEST.
+- `app/src/main/assets/index.html`: APPartman 3.2.3 KARARLILIK TEST.
 
 ## Depolama kararı
 
