@@ -3121,7 +3121,7 @@ async function apExternalizeNode(node,seen=new WeakSet()){
    const mime=value.slice(5,value.indexOf(';'))||'application/octet-stream';
    const id='apdoc_'+(window.crypto?.randomUUID?crypto.randomUUID().replace(/-/g,''):(''+Date.now()+Math.random().toString(16).slice(2))); 
    const folder=key==='docData'?'Belgeler':key==='receiptImageData'?'Makbuzlar':'Kararlar';
-   const sourceName=String(node.docNo||node.name||node.fileName||('Belge-'+id));
+   const sourceName=String(key==='receiptImageData'?(node.receiptImageName||node.receiptDocNo||node.docNo||node.name||node.fileName): (node.docNo||node.name||node.fileName)||('Belge-'+id));
    const extension=mime==='application/pdf'?'pdf':(mime.split('/')[1]||'bin').replace('jpeg','jpg');
    const fileName=/\.(pdf|png|jpe?g|webp)$/i.test(sourceName)?sourceName:sourceName+'.'+extension;
    const meta=await window.AppartmanBackup.savePrivateDocument(id,value,folder,fileName);
@@ -5566,7 +5566,7 @@ async function generateFileDocumentConfirmed(id,isAuto,previewOnly){
   if(!receiptNo){receiptNo=nextPermanentDocNo(kind,year,rows);real.receiptDocNo=receiptNo;}
   let png,dataUrl;
   if(existing){dataUrl=real.receiptImageData||await window.__APPartmanReadDocument(real,'receiptImageData');png=await (await fetch(dataUrl)).blob();}
-  else{png=await receiptImageData(x,kind,receiptNo);if(!png)throw new Error('Makbuz görseli oluşturulamadı.');dataUrl=await receiptBlobToDataUrl(png);real.docGenerated=true;real.receiptImageData=dataUrl;real.receiptImageName=receiptNo+'.png';if(addressTemplate)real.receiptTemplateVersion=2;if(window.__APPartmanExternalizeDocuments)await window.__APPartmanExternalizeDocuments(real);if(save()===false)throw new Error('Makbuz uygulama içi arşive kaydedilemedi.');try{await saveReceiptToDownloads(dataUrl,receiptNo+'.png');appToast(appSavedPath(receiptNo+'.png'));}catch(saveErr){appAlert(saveErr.message||'Makbuz dosyaya kaydedilemedi.');}refreshGeneratedDocumentUI(id,isAuto);}
+  else{png=await receiptImageData(x,kind,receiptNo);if(!png)throw new Error('Makbuz görseli oluşturulamadı.');dataUrl=await receiptBlobToDataUrl(png);real.docGenerated=true;real.receiptImageData=dataUrl;real.receiptImageName=receiptNo+'.png';if(addressTemplate)real.receiptTemplateVersion=2;if(window.__APPartmanExternalizeDocuments)await window.__APPartmanExternalizeDocuments(real);if(save()===false)throw new Error('Makbuz uygulama içi arşive kaydedilemedi.');appToast(appSavedPath(receiptNo+'.png'));refreshGeneratedDocumentUI(id,isAuto);}
   loader.remove();
   const previewUrl=URL.createObjectURL(png),file=new File([png],receiptNo+'.png',{type:'image/png'});
   document.getElementById('receiptPreviewOverlay')?.remove();
