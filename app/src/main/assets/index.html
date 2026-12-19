@@ -6848,7 +6848,8 @@ function apRecalculateFeeCardsAfterAllocation(unit,acc,date,allocation){
  if(!unit||!date||!allocation?.steps?.length)return {changed:0,snapshots:[]};
  const snapshots=[],seen=new Set();
  allocation.steps.filter(x=>x.kind==='principal'&&x.debt).forEach(step=>{
-  const key=String(step.debt.id);if(seen.has(key))return;seen.add(key);
+  const key=apFeeCardKey(step.debt.sourceId||step.debt.id,unit.id,step.debt.m,acc==='Aidat'?'Genel Gider':acc);
+  if(seen.has(key))return;seen.add(key);
   const result=apReconcileFeeCardsAfterPrincipalPayment(unit,step.debt,date);
   snapshots.push(...(result.snapshots||[]));
  });
@@ -6923,14 +6924,32 @@ function apFeeCardGross(card){return r2(sum((card.dailyRows||[]).map(x=>num(x.am
 // Tahsilat gününden itibaren günlük fotoğraflar yeniden üretilir; önceki günler korunur.
 function apReconcileFeeCardsAfterPrincipalPayment(unit,debt,date){
  if(!unit||!debt||!apPaymentDateAllowed(date,td()))return {changed:0,snapshots:[]};
- const acc=debt.acc==='Aidat'?'Genel Gider':debt.acc,key=apFeeCardKey(debt.sourceId||debt.id,unit.id,debt.m,acc),card=apFeeCardFor(key);
+ const acc=debt.acc==='Aidat'?'Genel Gider':debt.acc,sourceId=String(debt.sourceId||debt.id||''),month=String(debt.m||''),unitId=String(unit.id);
+ if(!sourceId||!month)return {changed:0,snapshots:[]};
+ // Ana borç kimliği farklı eski/yeni şema kayıtlarında değişmiş olabildiğinden
+ // önce tam anahtarı, ardından aynı kaynak/daire/dönem eşleşmesini kullan.
+ const exactKey=apFeeCardKey(sourceId,unit.id,month,acc);
+ const card=apFeeCardFor(exactKey)||apFeeCards().find(c=>String(c.unitId)===unitId&&String(c.sourceId)===sourceId&&String(c.month)===month&&String(c.acc||'')===String(acc||''));
  if(!card||!['active','principal-settled'].includes(card.status))return {changed:0,snapshots:[]};
- const before=Array.isArray(card.dailyRows)?card.dailyRows.slice():[],dueDate=card.dueDate||configuredDayDate(debt.m,S.cfg?.duesDueDay||new Date(Number(String(debt.m).slice(0,4)),Number(String(debt.m).slice(5,7)),0).getDate());
+ const before=Array.isArray(card.dailyRows)?card.dailyRows.map(row=>({...row})):[];
+ const dueDate=card.dueDate||configuredDayDate(month,S.cfg?.duesDueDay||new Date(Number(month.slice(0,4)),Number(month.slice(5,7)),0).getDate());
+ // Tahsilat gününden önceki tahakkuklar sabit kalır; tahsilat günü ve sonrası
+ // yeni anapara hareketleri ve seçilen tarihe göre yeniden üretilir.
  const keepBefore=dueDate&&String(date)<=String(dueDate)?[]:before.filter(row=>String(row.date)<String(date));
-  const snapshot={card,dailyRows:before,status:card.status,gross:card.gross,lastAccruedDate:card.lastAccruedDate,checkpoint:card.checkpoint?{...card.checkpoint}:card.checkpoint};
- card.dailyRows=keepBefore;card.status='active';delete card.closedAt;delete card.principalSettledAt;card.gross=apFeeCardGross(card);card.lastAccruedDate=keepBefore.length?keepBefore[keepBefore.length-1].date:null;
- try{processLateFeeDailyAccrual(td(),{noSave:true});}catch(e){apLogError('principal-retro-engine',e);}
- card.gross=apFeeCardGross(card);card.lastAccruedDate=card.dailyRows.length?card.dailyRows[card.dailyRows.length-1].date:null;
+ const snapshot={card,dailyRows:before,status:card.status,gross:card.gross,lastAccruedDate:card.lastAccruedDate,checkpoint:card.checkpoint?{...card.checkpoint}:card.checkpoint,closedAt:card.closedAt,principalSettledAt:card.principalSettledAt};
+ card.dailyRows=keepBefore;
+ card.status='active';
+ delete card.closedAt;delete card.principalSettledAt;delete card.freezeReason;delete card.frozenAt;
+ card.gross=apFeeCardGross(card);
+ card.lastAccruedDate=keepBefore.length?keepBefore[keepBefore.length-1].date:null;
+ try{
+  // Motor, cihaz tarihine kadar günlük satırları yeniden kurar.
+  processLateFeeDailyAccrual(td(),{noSave:true});
+ }catch(e){apLogError('principal-retro-engine',e);}
+ card.dailyRows.sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+ card.gross=apFeeCardGross(card);
+ card.lastAccruedDate=card.dailyRows.length?card.dailyRows[card.dailyRows.length-1].date:null;
+ card.checkpoint={lastSuccessfulDate:card.lastAccruedDate,rowCount:card.dailyRows.length,updatedAt:Date.now()};
  return {changed:1,snapshots:[snapshot]};
 }
 function vLateFeeArchive(){
