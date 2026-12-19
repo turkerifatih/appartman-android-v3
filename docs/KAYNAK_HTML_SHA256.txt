@@ -1,5 +1,5 @@
 Source: APPartman-3.2.3-KARARLILIK-TEST.html
 Copied to: app/src/main/assets/index.html
-SHA-256: 3cafab84a0834ea5c8231a5b9625387640a32d697a0f4ea34743df844da0c72f
-Bytes: 1842067
-Byte-for-byte copy; not edited.
+Git blob SHA: 8273a1390cef2b1b3a710f6fe6827dca37f9832c
+UTF-8 bytes: 1845100
+Both HTML files are byte-for-byte identical. Application code changes: 3.2.3 stability fixes (late-fee reconciliation, movement ledger, unit debt total).

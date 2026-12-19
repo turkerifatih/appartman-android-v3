@@ -3341,7 +3341,13 @@ function paymentDebtorName(pay){
  return who(unit,pay.d||td()).name||'—';
 }
 const activePays=()=>S.pays.filter(p=>!p.reversedAt);
-const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime}))].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
+const activeFeePayments=()=>apFeeEvents().filter(e=>e.type==='payment'&&!e.reversedAt);
+const feePaymentMovementRows=()=>activeFeePayments().map(ev=>{
+ const unit=S.units.find(u=>String(u.id)===String(ev.unitId));
+ const person=unit?lbl(unit,ev.date||td()):'—';
+ return {id:String(ev.id),type:'gelir',cat:'Gecikme Tazminatı',acc:ev.acc||'Genel Gider',u:ev.unitId,desc:'Daire '+(unit?.no||'—')+' · '+person,a:num(ev.amount),d:String(ev.date||''),t:Number(ev.createdAt)||Date.parse((ev.date||'')+'T12:00:00')||0,auto:1,feeEvent:true,feeEventId:ev.id,feeMonth:ev.month};
+});
+const allTx=()=>[...(Array.isArray(S.tx)?S.tx:[]),...activePays().map(p=>({id:p.id,type:'gelir',cat:(p.acc||'Genel Gider')==='Genel Gider'?'Aidat':p.acc,acc:p.acc||'Genel Gider',u:p.u,desc:(x=>x?'Daire '+(x.no||'—')+' · '+paymentDebtorName(p):'?')(S.units.find(u=>String(u.id)===String(p.u))),a:p.a,d:String(p.d||''),t:p.t,auto:1,docNo:p.docNo,receiptDocNo:p.receiptDocNo,docGenerated:!!p.docGenerated,docData:p.docData,docName:p.docName,docMime:p.docMime})),...feePaymentMovementRows()].map(x=>({...x,d:String(x?.d||'')})).sort((a,b)=>(b.t||0)-(a.t||0)||String(b.d||'').localeCompare(String(a.d||'')));
 const tot=(t,type,pre='')=>sum((Array.isArray(t)?t:[]).filter(x=>x&&x.type===type&&String(x.d||'').startsWith(String(pre||''))).map(x=>num(x.a)));
 // Kasa bakiyesi: açılış bakiyesi + tüm tahsilat/gelirler - tüm giderler.
 // Rapor dönemi filtresinden bağımsızdır ve ana sayfadaki kasa hesabıyla aynıdır.
@@ -4090,9 +4096,9 @@ function vDaire(){
    <button class="gg-pdf unit-pdf-action" onclick="unitsPrint()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 14h8M9 17h6"/></svg><span>PDF</span></button>
   </div>
   <div class="units-list">${sortU().map(u=>{
-   const h=who(u),x=unitAmounts(u);
+   const h=who(u),x=unitAmounts(u),totalDebt=r2(x.debt+lateFeeBreakdown(u).total);
    const credit=x.credit>0?`<strong class="credit">+${TL(x.credit)}</strong>`:`<strong class="zero">${TL(0)}</strong>`;
-   const debt=x.debt>0?`<strong class="debt">−${TL(x.debt)}</strong>`:`<strong class="zero">${TL(0)}</strong>`;
+   const debt=totalDebt>0?`<strong class="debt">−${TL(totalDebt)}</strong>`:`<strong class="zero">${TL(0)}</strong>`;
    return `<button class="unit-card" onclick="unitOpen('${u.id}')">
     <span class="unit-no">${esc(u.no||'—')}</span>
     <span class="unit-person ${h.name?'':'empty'}"><b>${esc(h.name||'Malik bilgisi yok')}</b><small>Malik</small></span>
@@ -4121,6 +4127,35 @@ function ggIcon(cat,type,isCollection=false,isOpening=false){
  return `<span class="gg-icon ${incoming?'income':'expense'}"><svg ${st}>${body}</svg></span>`;
 }
 
+function feePaymentDetail(id){
+ const ev=apFeeEvents().find(x=>String(x.id)===String(id)&&x.type==='payment'&&!x.reversedAt);
+ if(!ev)return;
+ const unit=S.units.find(x=>String(x.id)===String(ev.unitId));
+ const person=unit?lbl(unit,ev.date||td()):'Bağımsız bölüm bulunamadı';
+ const category=ev.acc==='Genel Gider'?'Aidat':(ev.acc||'—');
+ $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet file-detail-sheet">
+  <h3>Gecikme Tazminatı · ${TL(ev.amount)}</h3>
+  <div class="file-detail-line"><span>İşlem türü</span><b>Tazminat Tahsilatı</b></div>
+  <div class="file-detail-line"><span>Tarih</span><b>${fileDate(ev.date)}</b></div>
+  <div class="file-detail-line"><span>Kişi / daire</span><b>${esc(person)} · Daire ${esc(unit?.no||'—')}</b></div>
+  <div class="file-detail-line"><span>Borç türü</span><b>${esc(category)}</b></div>
+  <div class="file-detail-line"><span>Dönem</span><b>${esc(ev.month||'—')}</b></div>
+  <div class="file-detail-actions movement-detail-actions">
+   <button class="b r" onclick="reverseFeePayment('${ev.id}')">İşlemi Geri Al</button>
+   <button class="b o" onclick="cl()">Kapat</button>
+  </div>
+ </div>`;
+}
+function reverseFeePayment(id){
+ const ev=apFeeEvents().find(x=>String(x.id)===String(id)&&x.type==='payment'&&!x.reversedAt);
+ if(!ev)return;
+ openAppConfirm('Tazminat tahsilatını geri alın',`Daire ${unitNoOf(ev.unitId)} · ${TL(ev.amount)} · ${fileDate(ev.date)}\nBu hareket geri alınacak ve tazminat bakiyesi yeniden hesaplanacaktır.`,()=>{
+  if(!apReverseFeeEvent(ev))return;
+  ev.reversalReason='Hesap hareketlerinden geri alındı';
+  if(save()===false){apReapplyFeeEvent(ev);appAlert('Geri alma kaydedilemedi.');return;}
+  cl();R();appToast('Tazminat tahsilatı geri alındı.');
+ },{requireCheckbox:true,checkboxLabel:'Tazminat tahsilatını geri almayı onaylıyorum'});
+}
 function paymentDetail(id){
  const p=S.pays.find(x=>String(x.id)===String(id)&&!x.reversedAt);
  if(!p)return;
@@ -4253,7 +4288,7 @@ function vGG(){
    <label class="gg-filter"><span>Tür</span><select aria-label="Gelir gider türü" onchange="ggSet('type',this.value)"><option value="all" ${ggType==='all'?'selected':''}>Tümü</option><option value="gelir" ${ggType==='gelir'?'selected':''}>Gelir</option><option value="gider" ${ggType==='gider'?'selected':''}>Gider</option><option value="opening" ${ggType==='opening'?'selected':''}>Açılış Bakiyesi</option></select></label>
    <button class="gg-pdf unit-pdf-action" onclick="printGG()"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v5h5M9 14h8M9 17h6"/></svg><span>PDF</span></button>
   </div>
-  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.openingBalance?`openingBalanceDetail()`:(x.auto?`paymentDetail('${x.id}')`:`txEdit(S.tx.find(y=>y.id==='${x.id}'))`)}">
+  <div class="gg-list">${rows.map(x=>`<article class="gg-row" onclick="${x.feeEvent?`feePaymentDetail('${x.feeEventId}')`:(x.openingBalance?`openingBalanceDetail()`:(x.auto?`paymentDetail('${x.id}')`:`txEdit(S.tx.find(y=>y.id==='${x.id}'))))}">
    ${ggIcon(x.cat,x.type,!!x.auto,!!x.openingBalance)}<div class="gg-info"><div class="gg-name">${esc(x.openingBalance?'Açılış Bakiyesi':(x.cat||'Diğer'))}</div><div class="gg-person">${ggSub(x)||'—'}</div><div class="gg-date">${ggDate(x.d)}</div></div>
    <div class="gg-amount ${x.openingBalance?'opening':x.type==='gider'?'out':'in'}">${ggAmount(x)}</div></article>`).join('')||'<div class="gg-empty">Seçilen dönemde kayıt bulunmuyor.</div>'}</div>
  </div>`;
@@ -6578,12 +6613,15 @@ function commitPayment(rec,after){
   if(duplicate){const unit=S.units.find(u=>String(u.id)===String(rec.u));openAppConfirm('Benzer tahsilat kaydı bulundu',`Daire ${unit?.no||'—'} için aynı tutar (${TL(rec.a)}) ve tarihte (${fileDate(rec.d)}) başka bir tahsilat kaydı var. Yine de kaydetmek istiyor musunuz?`,()=>commitPayment({...rec,_duplicateConfirmed:true},after));return false;}
  }
  const persistedRec={...rec};delete persistedRec._duplicateConfirmed;delete persistedRec._feePart;
- 
-
+ // Hedef borç kaydını tahsilat eklenmeden önce yakala. Tam tahsilattan sonra
+ // borcRecords() bu kaydı açık borç olmadığı için döndürmez; bu nedenle
+ // tazminat kartı yeniden hesaplaması önceden bulunan kayıtla yapılmalıdır.
+ const principalDebt=rec.targetId?borcRecords().find(d=>String(d.id)===String(rec.targetId)):null;
+ const principalUnit=S.units.find(u=>String(u.id)===String(rec.u));
  S.pays.push(persistedRec);
- const principalRecalc=(()=>{try{const debt=rec.targetId?borcRecords().find(d=>String(d.id)===String(rec.targetId)):null,unit=S.units.find(u=>String(u.id)===String(rec.u));return debt&&unit?apReconcileFeeCardsAfterPrincipalPayment(unit,debt,rec.d):{snapshots:[]};}catch(e){apLogError('principal-retro-recalc',e);return {snapshots:[],error:true};}})();
+ const principalRecalc=(()=>{try{return principalDebt&&principalUnit?apReconcileFeeCardsAfterPrincipalPayment(principalUnit,principalDebt,rec.d):{snapshots:[]};}catch(e){apLogError('principal-retro-recalc',e);return {snapshots:[],error:true};}})();
  discardAuditEvent('Tahsilat',`Daire ${unitNoOf(rec.u)} · ${rec.acc} · ${TL(rec.a)}`);
- if(save()===false){S.pays=S.pays.filter(p=>p!==persistedRec);(principalRecalc.snapshots||[]).forEach(x=>{x.card.dailyRows=x.dailyRows;x.card.status=x.status;x.card.gross=x.gross;x.card.lastAccruedDate=x.lastAccruedDate;x.card.checkpoint=x.checkpoint;});return false}
+ if(save()===false){S.pays=S.pays.filter(p=>p!==persistedRec);(principalRecalc.snapshots||[]).forEach(x=>{x.card.dailyRows=x.dailyRows;x.card.status=x.status;x.card.gross=x.gross;x.card.lastAccruedDate=x.lastAccruedDate;x.card.checkpoint=x.checkpoint;x.card.closedAt=x.closedAt;x.card.principalSettledAt=x.principalSettledAt;});return false}
  payDebtId='';if(typeof after==='function')after();R();$('#app').scrollTop=0;
  appToast('Tahsilat kaydedildi: '+TL(rec.a),'Geri al',()=>reversePayment(persistedRec.id),5000);
 }
@@ -6996,7 +7034,7 @@ function apReconcileFeeCardsAfterPrincipalPayment(unit,debt,date,opts={}){
  // Seçilen tarihten önceki günlük fotoğraflar korunur. Tahsilat vade gününde
  // veya öncesinde ise o borcun henüz gecikmeye düşmemiş dönemi baştan kurulur.
  const keepBefore=dueDate&&String(date)<=String(dueDate)?[]:before.filter(row=>String(row.date)<String(date));
- const snapshot={card,dailyRows:before,status:card.status,gross:card.gross,lastAccruedDate:card.lastAccruedDate,checkpoint:card.checkpoint?{...card.checkpoint}:card.checkpoint};
+ const snapshot={card,dailyRows:before,status:card.status,gross:card.gross,lastAccruedDate:card.lastAccruedDate,checkpoint:card.checkpoint?{...card.checkpoint}:card.checkpoint,closedAt:card.closedAt,principalSettledAt:card.principalSettledAt};
  card.dailyRows=keepBefore;card.status='active';delete card.closedAt;delete card.principalSettledAt;card.gross=apFeeCardGross(card);card.lastAccruedDate=keepBefore.length?keepBefore[keepBefore.length-1].date:null;
  if(!opts.deferEngine){try{processLateFeeDailyAccrual(td(),{noSave:true});}catch(e){apLogError('principal-retro-engine',e);}}
  card.gross=apFeeCardGross(card);card.lastAccruedDate=card.dailyRows.length?card.dailyRows[card.dailyRows.length-1].date:null;
