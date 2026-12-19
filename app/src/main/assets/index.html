@@ -5528,13 +5528,13 @@ async function saveReceiptToDownloads(dataUrl,fileName){
 async function generateFileDocument(id,isAuto,previewOnly){
  if(window.__receiptBusy||window.__receiptRequestBusy)return;
  window.__receiptRequestBusy=true;
- if(!await requireAndroidFileAccess()){window.__receiptRequestBusy=false;return;}
- const x=allTx().find(y=>y.id===id);if(!x)return;
- const real=S.tx.find(y=>y.id===id)||S.pays.find(y=>y.id===id);if(!real){appAlert('İşlem kaydı bulunamadı.');return;}
+ try{if(!await requireAndroidFileAccess()){window.__receiptRequestBusy=false;return;}}catch(error){window.__receiptRequestBusy=false;throw error;}
+ const x=allTx().find(y=>y.id===id);if(!x){window.__receiptRequestBusy=false;return;}
+ const real=S.tx.find(y=>y.id===id)||S.pays.find(y=>y.id===id);if(!real){window.__receiptRequestBusy=false;appAlert('İşlem kaydı bulunamadı.');return;}
  if(window.__receiptBusy){window.__receiptRequestBusy=false;return;}
  const addressTemplate=isAuto||x.type!=='gider';
  const alreadyCreated=!!(real.docGenerated&&(real.receiptImageData||real.receiptImageRef)&&(!addressTemplate||real.receiptTemplateVersion===2));
- if(!alreadyCreated&&!real.docGenerated){openAppConfirm('Makbuz oluşturulacak','Makbuz oluşturulacak. Devam edilsin mi?',()=>{window.__receiptRequestBusy=false;generateFileDocumentConfirmed(id,isAuto,previewOnly);});return;}
+ if(!alreadyCreated&&!real.docGenerated){openAppConfirm('Makbuz oluşturulacak','Makbuz oluşturulacak. Devam edilsin mi?',()=>{window.__receiptRequestBusy=false;generateFileDocumentConfirmed(id,isAuto,previewOnly);},{onCancel:()=>{window.__receiptRequestBusy=false;}});return;}
  window.__receiptRequestBusy=false;
  return generateFileDocumentConfirmed(id,isAuto,previewOnly);
 }
