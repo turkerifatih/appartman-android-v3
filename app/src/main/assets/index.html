@@ -7458,6 +7458,7 @@ async function openMyBuildings(){
  const count=memberships.length,atLimit=count>=2;
  host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true" aria-labelledby="ap33MbTitle"><div class="ap33-mb-head"><h2 id="ap33MbTitle">Yapılarım</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="cl()">Kapat</button></div><p class="ap33-mb-sub">'+(isAccount?'Hesabınıza bağlı yapılar.':'Bu cihazdaki çevrimdışı yapı.')+'</p>'+rows+'<button type="button" class="ap33-mb-action" '+(!isAccount||atLimit?'disabled':'')+' onclick="appAlert(\'İkinci yapı oluşturma ekranı, ilk yapıdan bağımsız yeni kayıt akışıyla etkinleştirilecek. Mevcut yapı verileriniz korunuyor.\');">＋ Yeni Yapı Ekle</button><p class="ap33-mb-limit">Hesap başına en fazla 2 yapı. Her yapı kendi yerel Yapı No klasöründe ve ayrı bulut kimliğiyle saklanır.</p></section></div>';
 }
+function startNewCloudBuilding(){cl();if(!window.__APPartmanStartNewBuilding){appAlert('Yeni yapı kurulum ekranı henüz hazır değil.');return;}window.__APPartmanStartNewBuilding();}
 async function switchMyBuilding(buildingId){
  try{
   const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)throw new Error('Yapı değiştirmek için giriş yapmalısınız.');
