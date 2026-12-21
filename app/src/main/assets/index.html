@@ -7482,7 +7482,7 @@ function openMyBuildings(){
   }catch(e){running=false;appAlert((e?.message||'Hesap ve yapı bilgileri doğrulanamadı.')+'\n\nMevcut yerel kayıtlarınız korunuyor.');}
  }
  window.addEventListener('online',async()=>{await apSyncTrustedServerDate();const st=apDeviceDateStatus(true);if(st.blocked)apShowDateGuardWarning(st);if(S?.cfg?.cloudSetupPendingAuth&&!running&&window.APPartmanCloud?.getSession?.())startAccountSetup();});
- window.__APPartmanCloudAuthReady=startAccountSetup;window.__APPartmanStartLocalSetup=startLocalSetup;window.__APPartmanPreviewBuilding=()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)showBuilding();};window.__APPartmanPreviewManager=()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)showManager();};window.__APPartmanAccountSetup={start:startAccountSetup,isComplete:()=>!!S?.cfg?.cloudSetupCompleted,isPending:()=>!!S?.cfg?.cloudSetupPendingAuth,pendingUserId:()=>S?.cfg?.cloudPendingAuthUserId||null};
+ window.__APPartmanCloudAuthReady=startAccountSetup;window.__APPartmanStartLocalSetup=startLocalSetup;window.__APPartmanPreviewBuilding=()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)showBuilding();};window.__APPartmanPreviewManager=()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)showManager();};window.__APPartmanAccountSetup={start:startAccountSetup,isComplete:()=>!!S?.cfg?.cloudSetupCompleted,isPending:()=>!!S?.cfg?.cloudSetupPendingAuth,};
 })();
 </script>
 
