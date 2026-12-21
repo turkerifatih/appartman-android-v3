@@ -6766,8 +6766,7 @@ function openAppTests(){const active=!!window.__AP_TEST_DATE,shown=window.__AP_T
 
 async function startVirtualUserTest(){
  if(!window.APPartmanCloud){appAlert('Supabase kimlik doğrulama modülü hazır değil.');return;}
- const proceed=await appConfirm('Sanal Kullanıcı Testi','Mevcut oturum kapatılacak ve giriş/kayıt ekranı açılacak. Buluttaki kullanıcı hesabı veya yapı verileri silinmez. Devam edilsin mi?');
- if(!proceed)return;
+ if(!window.confirm('Mevcut oturum kapatılacak ve giriş/kayıt ekranı açılacak. Buluttaki kullanıcı hesabı veya yapı verileri silinmez. Devam edilsin mi?'))return;
  try{
   await window.APPartmanCloud.signOut();
   if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace();}
