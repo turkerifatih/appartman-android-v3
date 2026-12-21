@@ -26,8 +26,9 @@ class WorkspaceManager(context: Context) {
     @Volatile private var active: WorkspaceIdentity? = null
 
     sealed class WorkspaceIdentity {
-        data class Guest(val installationId: String, val localBuildingNo: String) : WorkspaceIdentity()
-        data class Account(val userId: String, val buildingId: String, val localBuildingNo: String) : WorkspaceIdentity()
+        abstract val localBuildingNo: String
+        data class Guest(val installationId: String, override val localBuildingNo: String) : WorkspaceIdentity()
+        data class Account(val userId: String, val buildingId: String, override val localBuildingNo: String) : WorkspaceIdentity()
     }
 
     data class Workspace internal constructor(
@@ -104,7 +105,7 @@ class WorkspaceManager(context: Context) {
         val dirs = listOf("Veriler", "Belgeler", "Makbuzlar", "Kararlar", "Yedekler", "Loglar")
             .associateWith { name -> File(base, name).apply { if (!exists()) check(mkdirs()) { "$name klasörü oluşturulamadı." }; check(isDirectory) } }
         return Workspace(identity, base, dirs.getValue("Veriler"), dirs.getValue("Belgeler"),
-            dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"))
+            dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"), identity.localBuildingNo)
     }
 
     /** AES-256-GCM encryption. The key never leaves Android Keystore. */
