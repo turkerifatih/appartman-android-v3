@@ -5980,23 +5980,18 @@ function buildingInfoFields(){
 }
 
 function saveBuildingInfo(v){
- for(const key of ['city','district','neighborhood'])if(v[key]==='__manual__')v[key]=String(v[key+'Manual']||'').trim();
  if(!String(v.buildingName||'').trim()){appAlert('Lütfen yapı adını girin.');return false;}
- for(const [key,label] of [['city','il'],['district','ilçe'],['neighborhood','mahalle'],['buildingNoOrSite','bina numarası veya site adı']]){
-  if(!String(v[key]||'').trim()){appAlert('Lütfen '+label+' bilgisini girin.');return false;}
+ for(const [key,label,idKey] of [['city','il','provinceId'],['district','ilçe','districtId'],['neighborhood','mahalle','neighborhoodId']]){
+  if(!String(v[key]||'').trim()||!Number(v[idKey])){appAlert('Lütfen '+label+' listesinden seçim yapın.');return false;}
  }
+ if(!String(v.buildingNoOrSite||'').trim()){appAlert('Lütfen bina numarası veya site adını girin.');return false;}
  if(!String(v.avenue||'').trim()&&!String(v.street||'').trim()){appAlert('Lütfen Cadde veya Sokak alanlarından en az birini doldurun. İkisini birden doldurmanız gerekmez.');return false;}
  if(v.buildingType==='Site'&&(!v.blockCount||Number(v.blockCount)<1||!Number.isInteger(Number(v.blockCount)))){appAlert('Site için geçerli bir blok sayısı girin.');return false;}
- S.cfg=S.cfg||{};
- S.cfg.buildingName=String(v.buildingName).trim();
- S.cfg.city=String(v.cityManual||v.city||'').trim();S.cfg.district=String(v.districtManual||v.district||'').trim();S.cfg.neighborhood=String(v.neighborhoodManual||v.neighborhood||'').trim();
- S.cfg.provinceId=Number(v.provinceId)>0?Number(v.provinceId):null;S.cfg.districtId=Number(v.districtId)>0?Number(v.districtId):null;S.cfg.neighborhoodId=Number(v.neighborhoodId)>0?Number(v.neighborhoodId):null;
+ S.cfg=S.cfg||{};S.cfg.buildingName=String(v.buildingName).trim();S.cfg.city=String(v.city||'').trim();S.cfg.district=String(v.district||'').trim();S.cfg.neighborhood=String(v.neighborhood||'').trim();
+ S.cfg.provinceId=Number(v.provinceId);S.cfg.districtId=Number(v.districtId);S.cfg.neighborhoodId=Number(v.neighborhoodId);
  S.cfg.avenue=String(v.avenue||'').trim();S.cfg.street=String(v.street||'').trim();S.cfg.buildingNoOrSite=String(v.buildingNoOrSite).trim();
- const road=S.cfg.avenue?S.cfg.avenue+' Cd.':(S.cfg.street?S.cfg.street+' Sk.':'');
- S.cfg.buildingAddress=[S.cfg.neighborhood+' Mah.',road,S.cfg.buildingNoOrSite,S.cfg.district,S.cfg.city].filter(Boolean).join(', ');
- S.cfg.buildingType=v.buildingType;
- S.cfg.blockCount=v.buildingType==='Site'?Number(v.blockCount):'';
- refreshBuildingIdentity();settingsExpanded='building';return true;
+ const road=S.cfg.avenue?S.cfg.avenue+' Cd.':(S.cfg.street?S.cfg.street+' Sk.':'');S.cfg.buildingAddress=[S.cfg.neighborhood+' Mah.',road,S.cfg.buildingNoOrSite,S.cfg.district,S.cfg.city].filter(Boolean).join(', ');
+ S.cfg.buildingType=v.buildingType;S.cfg.blockCount=v.buildingType==='Site'?Number(v.blockCount):'';refreshBuildingIdentity();settingsExpanded='building';return true;
 }
 async function openBuildingInfoForm(onComplete){
  const fields=buildingInfoFields();
@@ -6004,7 +5999,7 @@ async function openBuildingInfoForm(onComplete){
  const root=document.querySelector('#sh .sheet');
  const typeSelect=root?.querySelector('select[name="buildingType"]'),blocksInput=root?.querySelector('input[name="blockCount"]');
  if(typeSelect&&blocksInput){const wrap=blocksInput.closest('.sheet-field')||blocksInput.parentElement;const update=()=>{wrap.style.display=typeSelect.value==='Site'?'block':'none';};typeSelect.addEventListener('change',update);update();}
- if(root&&window.APPartmanAddress){const note=document.createElement('p');note.className='sheet-note';note.textContent='Adres listeleri internet bağlantısıyla yüklenir; daha önce yüklenen listeler çevrimdışı da kullanılabilir. Listeye erişilemiyorsa elle giriş yapabilirsiniz.';const heading=root.querySelector('h3');if(heading)heading.after(note);window.APPartmanAddress.mount(root,{cfg:S.cfg});}
+ if(root&&window.APPartmanAddress){const note=document.createElement('p');note.className='sheet-note';note.textContent='Adres listeleri internet bağlantısıyla yüklenir; daha önce yüklenen listeler çevrimdışı da kullanılabilir.';const heading=root.querySelector('h3');if(heading)heading.after(note);window.APPartmanAddress.mount(root,{cfg:S.cfg});}
 }
 
 function managerInfoFields(){
@@ -7389,108 +7384,22 @@ function openMyBuildings(){
 
 
 <script id="ap33-address-catalog">
-(()=>{
+(()=> {
  'use strict';
- const URL='https://odsqjtjqodkwfvnwehus.supabase.co';
- const EDGE=URL+'/functions/v1/address-catalog';
- const CACHE_KEY='appartman_address_catalog_cache_v1';
+ const URL='https://odsqjtjqodkwfvnwehus.supabase.co',EDGE=URL+'/functions/v1/address-catalog',CACHE_KEY='appartman_address_catalog_cache_v1';
  const readCache=()=>{try{return JSON.parse(apWGet(CACHE_KEY)||'{"provinces":[],"districts":{},"neighborhoods":{}}')}catch(_){return {provinces:[],districts:{},neighborhoods:{}}}};
  const writeCache=x=>{try{apWSet(CACHE_KEY,JSON.stringify(x));}catch(e){console.warn('Adres önbelleği kaydedilemedi',e);}};
  const norm=x=>String(x||'').trim().toLocaleLowerCase('tr-TR').replace(/\s+/g,' ');
- async function accessToken(){
-  let session=window.APPartmanCloud?.getSession?.();
-  if(window.APPartmanCloud?.refreshSession){session=await window.APPartmanCloud.refreshSession()||session;}
-  if(!session?.access_token)throw new Error('Adres listeleri için giriş yapılması gerekiyor.');
-  return session.access_token;
- }
- async function request(url){
-  const token=await accessToken();
-  const response=await fetch(url,{method:'GET',headers:{apikey:'sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi',Authorization:'Bearer '+token,Accept:'application/json'}});
-  const data=await response.json().catch(()=>({}));
-  if(!response.ok)throw new Error(data.error||data.message||('Adres servisi HTTP '+response.status));
-  return data;
- }
- async function getProvinces(){
-  const cache=readCache();
-  if(navigator.onLine!==false){
-   try{const rows=await request(URL+'/rest/v1/address_provinces?select=id,name,plate_code&order=plate_code.asc');if(!Array.isArray(rows))throw new Error('İl listesi biçimi geçersiz.');cache.provinces=rows;cache.updatedAt=Date.now();writeCache(cache);return {items:rows,cached:false};}
-   catch(e){if(cache.provinces?.length)return {items:cache.provinces,cached:true,error:e};throw e;}
-  }
-  if(cache.provinces?.length)return {items:cache.provinces,cached:true};
-  throw new Error('Çevrimdışısınız ve kayıtlı il listesi bulunmuyor. Elle giriş yapabilirsiniz.');
- }
- async function getChildren(kind,id){
-  const cache=readCache(),bucket=kind==='districts'?'districts':'neighborhoods',key=String(id);
-  if(navigator.onLine!==false){
-   try{
-    const q=kind==='districts'?'level=districts&province_id=':'level=neighborhoods&district_id=';
-    const data=await request(EDGE+'?'+q+encodeURIComponent(key));
-    const rows=Array.isArray(data.data)?data.data:[];
-    cache[bucket]=cache[bucket]||{};cache[bucket][key]=rows;cache.updatedAt=Date.now();writeCache(cache);
-    return {items:rows,cached:false};
-   }catch(e){const saved=cache[bucket]?.[key];if(Array.isArray(saved)&&saved.length)return {items:saved,cached:true,error:e};throw e;}
-  }
-  const saved=cache[bucket]?.[key];
-  if(Array.isArray(saved)&&saved.length)return {items:saved,cached:true};
-  throw new Error('Bu adres için çevrimdışı kayıtlı liste bulunmuyor. Elle giriş yapabilirsiniz.');
- }
- function createControl(root,key,idKey,label,currentValue,currentId){
-  const old=root.querySelector('[name="'+key+'"]');if(!old)return null;
-  const wrap=old.closest('.ap33-auth-field,.sheet-field')||old.parentElement;
-  const select=document.createElement('select');select.name=key;select.id=old.id||('ap33-address-'+key);select.setAttribute('aria-label',label);
-  const manual=document.createElement('input');manual.type='text';manual.name=key+'Manual';manual.placeholder=label+' bilgisini elle girin';manual.value=currentValue||'';manual.hidden=true;manual.autocomplete='off';
-  const hidden=document.createElement('input');hidden.type='hidden';hidden.name=idKey;hidden.value=currentId?String(currentId):'';
-  old.replaceWith(select);select.after(manual,hidden);
-  function fill(rows){
-   const priorId=hidden.value,priorName=select.dataset.currentName||currentValue||'';
-   select.innerHTML='<option value="">Seçiniz</option>';
-   (rows||[]).forEach(row=>{const o=document.createElement('option');o.value=String(row.name??'');o.textContent=String(row.name??'');o.dataset.id=String(row.id??'');select.appendChild(o);});
-   const custom=document.createElement('option');custom.value='__manual__';custom.textContent='Listede yok – elle gir';select.appendChild(custom);
-   let found=[...select.options].find(o=>o.value&&o.value!=='__manual__'&&((priorId&&o.dataset.id===priorId)||(!priorId&&norm(o.value)===norm(priorName))));
-   if(found){select.value=found.value;hidden.value=found.dataset.id||'';manual.hidden=true;manual.value='';}
-   else{select.value='__manual__';hidden.value='';manual.hidden=false;manual.value=priorName||manual.value||'';}
-  }
-  select.addEventListener('change',()=>{
-   const o=select.selectedOptions[0];
-   if(select.value==='__manual__'){hidden.value='';manual.hidden=false;manual.focus();}
-   else{hidden.value=o?.dataset.id||'';manual.hidden=true;manual.value='';}
-  });
-  manual.addEventListener('input',()=>{hidden.value='';});
-  fill([]);
-  return {wrap,select,manual,hidden,fill};
- }
- async function mount(root,opts={}){
-  const cfg=opts.cfg||{},status=opts.statusEl;
-  const say=t=>{if(status)status.textContent=t;};
-  const city=createControl(root,'city','provinceId','İl',cfg.city,cfg.provinceId);
-  const district=createControl(root,'district','districtId','İlçe',cfg.district,cfg.districtId);
-  const neighborhood=createControl(root,'neighborhood','neighborhoodId','Mahalle',cfg.neighborhood,cfg.neighborhoodId);
-  if(!city||!district||!neighborhood)return;
-  const clear=(c)=>{c.hidden.value='';c.select.innerHTML='<option value="">Önce üst adresi seçiniz</option><option value="__manual__">Listede yok – elle gir</option>';c.select.value='';c.manual.hidden=true;c.manual.value='';c.select.disabled=false;};
-  async function loadNeighborhoods(districtId){
-   if(!districtId){clear(neighborhood);return;}
-   say('Mahalle listesi yükleniyor…');
-   try{const result=await getChildren('neighborhoods',districtId);neighborhood.fill(result.items);say(result.cached?'Mahalle listesi cihaz önbelleğinden yüklendi.':'Mahalle listesi güncel olarak yüklendi.');}
-   catch(e){neighborhood.fill([]);say('Mahalle listesi alınamadı. Elle giriş yapabilirsiniz.');}
-  }
-  async function loadDistricts(provinceId){
-   clear(district);clear(neighborhood);
-   if(!provinceId){say('İl seçilince ilçe listesi açılır.');return;}
-   say('İlçe listesi yükleniyor…');
-   try{const result=await getChildren('districts',provinceId);district.fill(result.items);say(result.cached?'İlçe listesi cihaz önbelleğinden yüklendi.':'İlçe listesi güncel olarak yüklendi.');}
-   catch(e){district.fill([]);say('İlçe listesi alınamadı. Elle giriş yapabilirsiniz.');}
-  }
-  city.select.addEventListener('change',()=>{const id=city.select.selectedOptions[0]?.dataset.id||'';city.hidden.value=id;loadDistricts(id);});
-  district.select.addEventListener('change',()=>{const id=district.select.selectedOptions[0]?.dataset.id||'';district.hidden.value=id;loadNeighborhoods(id);});
-  try{
-   say('İl listesi yükleniyor…');const result=await getProvinces();city.fill(result.items);
-   if(cfg.districtId||cfg.district){const pid=city.hidden.value;if(pid){const d=await getChildren('districts',pid).catch(()=>({items:[]}));district.fill(d.items);}}
-   if(cfg.neighborhoodId||cfg.neighborhood){const did=district.hidden.value;if(did){const n=await getChildren('neighborhoods',did).catch(()=>({items:[]}));neighborhood.fill(n.items);}}
-   say(result.cached?'Adres listeleri cihaz önbelleğinden hazırlandı.':'İl listesi Supabase üzerinden yüklendi. İlçe ve mahalle listeleri seçim sırasında getirilecek.');
-  }catch(e){city.fill([]);district.fill([]);neighborhood.fill([]);say('Adres listelerine erişilemedi. Mevcut bilgileriniz korunur; adresleri elle girebilirsiniz.');}
-  if(city.select.value&&city.select.value!=='__manual__'&&!district.select.value&&city.hidden.value)await loadDistricts(city.hidden.value);
-  if(district.select.value&&district.select.value!=='__manual__'&&!neighborhood.select.value&&district.hidden.value)await loadNeighborhoods(district.hidden.value);
- }
+ async function accessToken(){let session=window.APPartmanCloud?.getSession?.();if(window.APPartmanCloud?.refreshSession)session=await window.APPartmanCloud.refreshSession()||session;if(!session?.access_token)throw new Error('Adres listelerini yüklemek için giriş yapmalısınız.');return session.access_token;}
+ async function request(url){const token=await accessToken();const response=await fetch(url,{method:'GET',headers:{apikey:'sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi',Authorization:'Bearer '+token,Accept:'application/json'}});const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||data.message||('Adres servisi HTTP '+response.status));return data;}
+ async function getProvinces(){const cache=readCache();if(navigator.onLine!==false){try{const rows=await request(URL+'/rest/v1/address_provinces?select=id,name,plate_code&order=plate_code.asc');if(!Array.isArray(rows)||!rows.length)throw new Error('İl listesi boş döndü.');cache.provinces=rows;cache.updatedAt=Date.now();writeCache(cache);return {items:rows,cached:false};}catch(e){if(cache.provinces?.length)return {items:cache.provinces,cached:true,error:e};throw e;}}if(cache.provinces?.length)return {items:cache.provinces,cached:true};throw new Error('İnternet bağlantısı yok ve kayıtlı il listesi bulunamadı.');}
+ async function getChildren(kind,id){const cache=readCache(),bucket=kind==='districts'?'districts':'neighborhoods',key=String(id);if(navigator.onLine!==false){try{const q=kind==='districts'?'level=districts&province_id=':'level=neighborhoods&district_id=';const data=await request(EDGE+'?'+q+encodeURIComponent(key));const rows=Array.isArray(data.data)?data.data:[];if(!rows.length)throw new Error(kind==='districts'?'Seçilen il için ilçe kaydı bulunamadı.':'Seçilen ilçe için mahalle kaydı bulunamadı.');cache[bucket]=cache[bucket]||{};cache[bucket][key]=rows;cache.updatedAt=Date.now();writeCache(cache);return {items:rows,cached:false};}catch(e){const saved=cache[bucket]?.[key];if(Array.isArray(saved)&&saved.length)return {items:saved,cached:true,error:e};throw e;}}const saved=cache[bucket]?.[key];if(Array.isArray(saved)&&saved.length)return {items:saved,cached:true};throw new Error('İnternet bağlantısı yok ve bu adres için kayıtlı liste bulunamadı.');}
+ function createControl(root,key,idKey,label,currentValue,currentId){const old=root.querySelector('[name="'+key+'"]');if(!old)return null;const select=document.createElement('select');select.name=key;select.id=old.id||('ap33-address-'+key);select.setAttribute('aria-label',label);const hidden=document.createElement('input');hidden.type='hidden';hidden.name=idKey;hidden.value=currentId?String(currentId):'';old.replaceWith(select);select.after(hidden);function fill(rows,placeholder){const priorId=hidden.value,priorName=select.dataset.currentName||currentValue||'';select.innerHTML='';const first=document.createElement('option');first.value='';first.textContent=placeholder||'Seçiniz';select.appendChild(first);(rows||[]).forEach(row=>{const o=document.createElement('option');o.value=String(row.name??'');o.textContent=String(row.name??'');o.dataset.id=String(row.id??'');select.appendChild(o);});const found=[...select.options].find(o=>o.value&&((priorId&&o.dataset.id===priorId)||(!priorId&&norm(o.value)===norm(priorName))));if(found){select.value=found.value;hidden.value=found.dataset.id||'';}else{select.value='';hidden.value='';}select.disabled=!(rows||[]).length;}fill([],'Önce üst adresi seçiniz');return {select,hidden,fill};}
+ async function mount(root,opts={}){const cfg=opts.cfg||{},status=opts.statusEl;const say=t=>{if(status){status.textContent=t;status.setAttribute('role','status');status.setAttribute('aria-live','polite');}};const city=createControl(root,'city','provinceId','İl',cfg.city,cfg.provinceId),district=createControl(root,'district','districtId','İlçe',cfg.district,cfg.districtId),neighborhood=createControl(root,'neighborhood','neighborhoodId','Mahalle',cfg.neighborhood,cfg.neighborhoodId);if(!city||!district||!neighborhood)return;const clear=(c,label)=>{c.hidden.value='';c.select.innerHTML='';const o=document.createElement('option');o.value='';o.textContent=label;c.select.appendChild(o);c.select.value='';c.select.disabled=true;};let retryAction=null;const addRetry=()=>{if(!status)return;const b=document.createElement('button');b.type='button';b.className='ap33-address-retry';b.textContent='Tekrar Dene';b.style.cssText='display:block;margin-top:8px;padding:8px 14px;border:1px solid rgba(190,150,235,.55);border-radius:10px;background:rgba(117,70,157,.24);color:inherit;font:inherit';b.onclick=()=>{b.disabled=true;b.textContent='Yükleniyor…';retryAction?.();};status.appendChild(b);};
+ async function loadNeighborhoods(id){clear(neighborhood,'Önce ilçe seçiniz');if(!id)return;say('Mahalle listesi yükleniyor…');try{const r=await getChildren('neighborhoods',id);neighborhood.fill(r.items,'Mahalle seçiniz');say(r.cached?'Mahalle listesi önbellekten yüklendi.':'Mahalle listesi yüklendi.');}catch(e){clear(neighborhood,'Mahalle listesi alınamadı');say('Mahalle listesi yüklenemedi: '+(e.message||'Bağlantı hatası')+'.');retryAction=()=>loadNeighborhoods(id);addRetry();}}
+ async function loadDistricts(id){clear(district,'Önce il seçiniz');clear(neighborhood,'Önce ilçe seçiniz');if(!id)return;say('İlçeler yükleniyor…');try{const r=await getChildren('districts',id);district.fill(r.items,'İlçe seçiniz');say(r.cached?'İlçe listesi önbellekten yüklendi.':'İlçe listesi yüklendi.');}catch(e){clear(district,'İlçe listesi alınamadı');say('İlçe listesi yüklenemedi: '+(e.message||'Bağlantı hatası')+'.');retryAction=()=>loadDistricts(id);addRetry();}}
+ city.select.addEventListener('change',()=>{const id=city.select.selectedOptions[0]?.dataset.id||'';city.hidden.value=id;loadDistricts(id);});district.select.addEventListener('change',()=>{const id=district.select.selectedOptions[0]?.dataset.id||'';district.hidden.value=id;loadNeighborhoods(id);});
+ try{say('İl listesi yükleniyor…');const r=await getProvinces();city.fill(r.items,'İl seçiniz');if(cfg.districtId||cfg.district){const id=city.hidden.value;if(id)await loadDistricts(id);}if(cfg.neighborhoodId||cfg.neighborhood){const id=district.hidden.value;if(id)await loadNeighborhoods(id);}say(r.cached?'İl listesi önbellekten yüklendi.':'İl listesi yüklendi. İlçe ve mahalleler seçimle getirilecek.');}catch(e){clear(city,'İl listesi alınamadı');clear(district,'Önce il seçiniz');clear(neighborhood,'Önce ilçe seçiniz');say('İl listesi yüklenemedi: '+(e.message||'Bağlantı hatası')+'.');retryAction=()=>mount(root,opts);addRetry();}}
  window.APPartmanAddress={mount,getProvinces,getDistricts:id=>getChildren('districts',id),getNeighborhoods:id=>getChildren('neighborhoods',id),cacheKey:CACHE_KEY};
 })();
 </script>
@@ -7506,7 +7415,7 @@ function openMyBuildings(){
   document.body.appendChild(overlay);
   const card=overlay.querySelector('.ap33-setup-card'),status=card.querySelector('.ap33-auth-status'),button=card.querySelector('button');
   if(window.APPartmanAddress)await window.APPartmanAddress.mount(card,{cfg:S.cfg,statusEl:status});
-  else status.textContent='Adres altyapısı yüklenemedi. Elle giriş yapabilirsiniz.';
+  else status.textContent='Adres altyapısı yüklenemedi. İnternet bağlantınızı kontrol edip tekrar deneyin.';
   const type=card.querySelector('[name="buildingType"]'),blocks=card.querySelector('[name="blockCount"]');
   if(type&&blocks){const wrap=blocks.closest('.ap33-auth-field')||blocks.parentElement;const update=()=>{if(wrap)wrap.hidden=type.value!=='Site';};type.addEventListener('change',update);update();}
   const collect=()=>{const v={};card.querySelectorAll('[name]').forEach(el=>{v[el.name]=el.value;});return v;};
@@ -7526,7 +7435,7 @@ function openMyBuildings(){
   if(!saveManagerInfo(v))return false;
   if(save()===false)throw new Error('Yönetici bilgileri yerel olarak kaydedilemedi.');
   const cfg=S.cfg||{};
-  if(!cfg.provinceId||!cfg.districtId||!cfg.neighborhoodId)throw new Error('İl, ilçe ve mahalle listelerinden seçim yapmalısınız. Listeye erişilemiyorsa elle giriş yapabilirsiniz; ancak bulut yapı kaydı için adres kimlikleri gereklidir. Yerel bilgileriniz korunmuştur.');
+  if(!cfg.provinceId||!cfg.districtId||!cfg.neighborhoodId)throw new Error('İl, ilçe ve mahalle listelerinden seçim yapmalısınız. Adres listeleri yüklenemiyorsa tekrar deneyin. Yerel bilgileriniz korunmuştur.');
   const buildingId=cfg.cloudBuildingId||await window.APPartmanCloud.registerBuilding({
    p_name:cfg.buildingName,p_manager_name:cfg.managerName,p_manager_phone:cfg.managerPhone||null,
    p_province_id:cfg.provinceId,p_district_id:cfg.districtId,p_neighborhood_id:cfg.neighborhoodId,
@@ -7618,6 +7527,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
-<!-- APPartman 3.3.0 v18 – eski kayıtlar otomatik misafir alanına aktarılmaz -->
+<!-- APPartman 3.3.1 AUTH + ADRES – eski kayıtlar otomatik misafir alanına aktarılmaz -->
 </body>
 </html>
