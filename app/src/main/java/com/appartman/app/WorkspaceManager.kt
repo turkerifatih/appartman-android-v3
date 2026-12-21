@@ -118,6 +118,21 @@ class WorkspaceManager(context: Context) {
             dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"), identity.localBuildingNo)
     }
 
+    /** Non-destructively copy the active guest building into its newly verified account workspace. */
+    @Synchronized
+    fun copyGuestWorkspaceToCurrent(installationId: String, localBuildingNo: String) {
+        val account = active as? WorkspaceIdentity.Account
+            ?: error("Hesap çalışma alanı doğrulanmadan yerel veriler taşınamaz.")
+        requireLocalBuildingNo(localBuildingNo)
+        check(account.localBuildingNo == localBuildingNo) { "Yerel Yapı No eşleşmiyor." }
+        require(installationId.matches(Regex("[A-Za-z0-9_-]{8,100}"))) { "Misafir alanı kimliği geçersiz." }
+        val source = workspaceFor(WorkspaceIdentity.Guest(installationId, localBuildingNo)).root
+        val target = workspaceFor(account).root
+        if (source.canonicalPath != target.canonicalPath && source.exists()) {
+            copyLegacyContents(source, target, "")
+        }
+    }
+
     /** Copy pre-YAPI workspace files once; the original source remains untouched as rollback. */
     private fun copyLegacyContents(source: File, target: File, skipName: String) {
         check(target.mkdirs() || target.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
