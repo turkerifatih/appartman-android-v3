@@ -44,12 +44,12 @@ class AppBridge(
 
     /** The token is verified natively; no user UUID from JavaScript is accepted. */
     @JavascriptInterface
-    fun verifyAccountWorkspace(id: String, accessToken: String, userId: String, buildingId: String) {
+    fun verifyAccountWorkspace(id: String, accessToken: String, userId: String, buildingId: String, localBuildingNo: String) {
         io.execute {
             clearShareCacheBestEffort()
             // A failed switch must never leave the previous user's workspace writable.
             workspaceManager.lockWorkspace()
-            when (val result = sessionVerifier.verifyAndActivate(accessToken, buildingId)) {
+            when (val result = sessionVerifier.verifyAndActivate(accessToken, buildingId, localBuildingNo)) {
                 is SessionVerifier.Result.Activated -> {
                     // The authenticated identity comes from Supabase Auth, not JavaScript.
                     // Reject a mismatched JS candidate so HTML storage cannot select another namespace.
@@ -71,7 +71,7 @@ class AppBridge(
                     .put("status", "rejected")
                     .put("reason", result.reason.name)
                     .put("httpStatus", result.httpStatus ?: JSONObject.NULL))
-                is SessionVerifier.Result.TemporaryFailure -> when (val cached = sessionVerifier.restorePreviouslyVerifiedOffline(userId, buildingId, accessToken)) {
+                is SessionVerifier.Result.TemporaryFailure -> when (val cached = sessionVerifier.restorePreviouslyVerifiedOffline(userId, buildingId, localBuildingNo, accessToken)) {
                     is SessionVerifier.Result.Activated -> resolve(id, JSONObject()
                         .put("status", "offline_restored")
                         .put("userId", cached.userId)
@@ -88,9 +88,9 @@ class AppBridge(
     }
 
     /** Explicit offline/guest transition. The guest namespace is stable per installation. */
-    @JavascriptInterface fun activateGuestWorkspace(id: String) = run(id) {
+    @JavascriptInterface fun activateGuestWorkspace(id: String, localBuildingNo: String) = run(id) {
         clearShareCacheBestEffort()
-        workspaceManager.activateGuest(installationId)
+        workspaceManager.activateGuest(installationId, localBuildingNo)
         JSONObject().put("status", "guest")
     }
 
@@ -108,8 +108,10 @@ class AppBridge(
         catch (e: Exception) { android.util.Log.w("APPartmanStorage", "Paylaşım önbelleği temizlenemedi", e) }
     }
 
-    @JavascriptInterface fun isActiveWorkspace(userId: String, buildingId: String): Boolean =
-        workspaceManager.isActiveWorkspace(userId, buildingId)
+    @JavascriptInterface fun isActiveWorkspace(userId: String, buildingId: String, localBuildingNo: String): Boolean =
+        workspaceManager.isActiveWorkspace(userId, buildingId, localBuildingNo)
+
+    @JavascriptInterface fun getInstallationId(): String = installationId
 
     @JavascriptInterface fun hasBackupFolderAccess(): Boolean = storage.hasTreeUri()
     @JavascriptInterface fun chooseBackupFolder(id: String) { activity.runOnUiThread { requestFolder(id) } }
