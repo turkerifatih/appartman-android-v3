@@ -7559,6 +7559,8 @@ const headers=token=>({'apikey':KEY,'Authorization':'Bearer '+token});
 const metaRead=()=>{try{return JSON.parse(apWGet('appartman_sync_meta_v1')||'{}')}catch(_){return {}}};
 const metaWrite=m=>{apWSet('appartman_sync_meta_v1',JSON.stringify(m));};
 const fingerprint=value=>{let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);};
+const canonical=value=>JSON.stringify(value,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,key)=>(o[key]=v[key],o),{}):v);
+const hashState=value=>fingerprint(canonical(value));
 const current=()=>{const state=window.__APPartmanGetState?.();const ws=window.APPartmanWorkspace?.current;return {state,ws,buildingId:String(state?.cfg?.cloudBuildingId||''),localNo:String(ws?.localBuildingNo||'')};};
 async function requestRpc(name,payload,token){const r=await fetch(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{...headers(token),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.message||d?.details||d?.hint||('Supabase '+name+' isteği başarısız.'));return d;}
 function dataUrlBlob(dataUrl){const comma=dataUrl.indexOf(',');if(comma<0)throw new Error('Belge verisi okunamadı.');const mime=dataUrl.slice(5,dataUrl.indexOf(';'))||'application/octet-stream';const raw=atob(dataUrl.slice(comma+1));const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
@@ -7582,20 +7584,20 @@ async function syncNow(){
   const raw=apWGet('apt');
   if(remote){
    const remoteRevision=Number(remote.revision)||0;
-   const remoteJson=JSON.stringify(remote.data||{});
+   const remoteJson=canonical(remote.data||{});
    if(!Number.isFinite(remoteRevision)||remoteRevision<1)throw new Error('Bulut sürüm bilgisi geçersiz.');
    if(meta.revision==null){
     if(!raw){await applyCloudState(remote.data||{},x.buildingId,token);const local=window.__APPartmanSerializeState?window.__APPartmanSerializeState(window.__APPartmanGetState()):JSON.stringify(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(local),uploadedDocIds:[]};metaWrite(meta);return;}
     const localState=JSON.parse(raw);
-    const localCanonical=JSON.stringify(localState);
+    const localCanonical=canonical(localState);
     if(fingerprint(localCanonical)===fingerprint(remoteJson)){meta={...meta,revision:remoteRevision,localHash:fingerprint(localCanonical),uploadedDocIds:[]};metaWrite(meta);return;}
     throw new Error('Bu yapı için hem cihazda hem bulutta ayrı kayıtlar var. Güvenli birleştirme yapılmadan üzerine yazılmadı.');
    }
    const localState=window.__APPartmanGetState();
    const localRaw=await localJson(localState);
-   const localHash=fingerprint(localRaw);
+   const localHash=hashState(JSON.parse(localRaw));
    if(remoteRevision>Number(meta.revision)){
-    if(localHash===meta.localHash){await applyCloudState(remote.data||{},x.buildingId,token);const next=window.__APPartmanSerializeState(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(next)};metaWrite(meta);return;}
+    if(localHash===meta.localHash){await applyCloudState(remote.data||{},x.buildingId,token);const next=window.__APPartmanSerializeState(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:hashState(JSON.parse(next))};metaWrite(meta);return;}
     throw new Error('Bulut başka bir cihazda güncellenmiş. Yerel değişiklikler korunuyor; otomatik üzerine yazma durduruldu.');
    }
    if(remoteRevision<Number(meta.revision))throw new Error('Bulut sürümü geriye gitmiş görünüyor. Güvenlik için eşitleme durduruldu.');
@@ -7613,7 +7615,7 @@ async function syncNow(){
   const key=meta.pendingIdempotencyKey||crypto.randomUUID();meta.pendingIdempotencyKey=key;metaWrite(meta);
   const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:0,p_data:state,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
   const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<1)throw new Error('İlk bulut kayıt sürümü doğrulanamadı.');
-  meta={...meta,revision:savedRevision,localHash:fingerprint(localRaw),uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);
+  meta={...meta,revision:savedRevision,localHash:hashState(JSON.parse(localRaw)),uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);
  }catch(e){meta.lastError=String(e?.message||e).slice(0,300);meta.lastAttemptAt=Date.now();metaWrite(meta);const msg=String(e?.message||e);if(msg!==lastNotice){lastNotice=msg;try{appToast('Senkronizasyon bekliyor: '+msg,null,null,5000);}catch(_){}}}
  finally{busy=false;}
 }
