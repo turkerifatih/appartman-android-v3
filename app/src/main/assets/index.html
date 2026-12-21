@@ -1598,7 +1598,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const markerKey=id=>'appartman_active_building_'+id;
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
  let localBuildingNo=getLocalNo(userId,buildingId);
- let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest:building:'+localBuildingNo;
+ let workspace=userId?(buildingId==='setup'?'user:'+userId+':building:setup:'+localBuildingNo:'user:'+userId+':building:'+buildingId):'device:guest:building:'+localBuildingNo;
  // A cached Supabase session is only a candidate identity. The native verifier must
  // already have activated this exact account/building before app data can be read.
  let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId,localBuildingNo));
@@ -1629,12 +1629,12 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   localStorage.setItem(markerKey(u),b);localStorage.setItem(localNoKey(u,b),n);
   return changed;
  }
- function activatePendingSetup(uidValue,localNoValue){
+ function activatePendingSetup(uidValue,localNoValue,copyGuest=true){
   const u=String(uidValue||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(u))throw new Error('Kurulum için doğrulanmış kullanıcı kimliği gerekli.');
   const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==u.toLowerCase())throw new Error('İlk kurulum oturumu kullanıcı kimliğiyle eşleşmiyor.');
-  userId=u;buildingId='setup';localBuildingNo=String(localNoValue||getLocalNo('guest','guest'));if(!/^YAPI-[0-9]{4,8}$/.test(localBuildingNo))throw new Error('Yerel Yapı No geçersiz.');workspace='user:'+u+':building:setup';verified=true;pendingSetup=true;localStorage.setItem(localNoKey(u,'setup'),localBuildingNo);
-  const guestWs='device:guest:building:'+localBuildingNo,pendingWs=workspace;KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,pendingWs);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
+  userId=u;buildingId='setup';localBuildingNo=String(localNoValue||getLocalNo('guest','guest'));if(!/^YAPI-[0-9]{4,8}$/.test(localBuildingNo))throw new Error('Yerel Yapı No geçersiz.');workspace='user:'+u+':building:setup:'+localBuildingNo;verified=true;pendingSetup=true;localStorage.setItem(localNoKey(u,'setup'),localBuildingNo);
+  if(copyGuest){const guestWs='device:guest:building:'+localBuildingNo,pendingWs=workspace;KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,pendingWs);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  }
  function bindBuilding(id){
   requireVerified();
@@ -1656,7 +1656,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  function get(base){try{requireVerified();}catch(_){return null;}return localStorage.getItem(key(base));}
  function set(base,value){requireVerified();localStorage.setItem(key(base),value);}
  function remove(base){requireVerified();localStorage.removeItem(key(base));}
- window.APPartmanWorkspace={activate,activatePendingSetup,bindBuilding,guest,get,set,remove,keyFor:base=>key(base),get current(){return {userId,buildingId,localBuildingNo,workspace,authenticated:verified&&!!userId&&!pendingSetup,verified,pendingSetup}},getLocalNo:(u,b)=>getLocalNo(String(u||''),String(b||'guest')),get keys(){return KEYS.slice()}};
+ window.APPartmanWorkspace={activate,activatePendingSetup,bindBuilding,guest,get,set,remove,keyFor:base=>key(base),get current(){return {userId,buildingId,localBuildingNo,workspace,authenticated:verified&&!!userId&&!pendingSetup,verified,pendingSetup}},getLocalNo:(u,b)=>getLocalNo(String(u||''),String(b||'guest')),createLocalNo:()=>allocateLocalNo(),get keys(){return KEYS.slice()}};
  window.apWorkspaceKey=base=>key(base);
 })();
 const apWGet=k=>window.APPartmanWorkspace?window.APPartmanWorkspace.get(k):localStorage.getItem(k);
