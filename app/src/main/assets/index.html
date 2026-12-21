@@ -3277,7 +3277,7 @@ window.__APPartmanSerializeState=state=>{
  check(clone);return JSON.stringify(clone);
 };
 
-const save=()=>{if(window.__APPartmanRecoveryPending){showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!window.__AP_TEST_DATE&&dateStatus.blocked&&apFinancialSnapshotChanged()){appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}try{apWSet('apt',window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S));window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);return true}catch(e){try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':'Kayıt yapılamadı. Cihaz depolama alanı dolu olabilir. Önce yedek alıp kullanılmayan belgeleri temizleyin.','Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
+const save=()=>{if(window.__APPartmanRecoveryPending){showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!window.__AP_TEST_DATE&&dateStatus.blocked&&apFinancialSnapshotChanged()){appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}try{apWSet('apt',window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S));window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);window.APPartmanSync?.queue?.();return true}catch(e){try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':'Kayıt yapılamadı. Cihaz depolama alanı dolu olabilir. Önce yedek alıp kullanılmayan belgeleri temizleyin.','Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
 // TEST 16.0.1: Kayıt fonksiyonu sistem tanılaması tarafından da erişilebilir.
 window.save=save;window.__APPartmanGetState=()=>S;window.__APPartmanRender=()=>R();
  if(window.__APPartmanRecoveryPending)setTimeout(showDataRecoveryPrompt,0);
@@ -7547,6 +7547,80 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 
+<script id="ap33-local-cloud-sync">
+(()=> {
+'use strict';
+const URL=window.APPartmanCloud?.url||'https://odsqjtjqodkwfvnwehus.supabase.co';
+const KEY='sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi';
+const BUCKET='appartman-documents';
+let timer=null,busy=false,initialized=false,lastNotice='';
+const headers=token=>({'apikey':KEY,'Authorization':'Bearer '+token});
+const metaRead=()=>{try{return JSON.parse(apWGet('appartman_sync_meta_v1')||'{}')}catch(_){return {}}};
+const metaWrite=m=>{apWSet('appartman_sync_meta_v1',JSON.stringify(m));};
+const fingerprint=value=>{let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);};
+const current=()=>{const state=window.__APPartmanGetState?.();const ws=window.APPartmanWorkspace?.current;return {state,ws,buildingId:String(state?.cfg?.cloudBuildingId||''),localNo:String(ws?.localBuildingNo||'')};};
+async function requestRpc(name,payload,token){const r=await fetch(URL+'/rest/v1/rpc/'+name,{method:'POST',headers:{...headers(token),'Content-Type':'application/json'},body:JSON.stringify(payload)});const d=await r.json().catch(()=>null);if(!r.ok)throw new Error(d?.message||d?.details||d?.hint||('Supabase '+name+' isteği başarısız.'));return d;}
+function dataUrlBlob(dataUrl){const comma=dataUrl.indexOf(',');if(comma<0)throw new Error('Belge verisi okunamadı.');const mime=dataUrl.slice(5,dataUrl.indexOf(';'))||'application/octet-stream';const raw=atob(dataUrl.slice(comma+1));const bytes=new Uint8Array(raw.length);for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);return new Blob([bytes],{type:mime});}
+function blobDataUrl(blob){return new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||''));reader.onerror=()=>reject(new Error('Bulut belgesi yerel biçime dönüştürülemedi.'));reader.readAsDataURL(blob);});}
+async function walkRefs(node,fn,seen=new WeakSet()){if(!node||typeof node!=='object'||seen.has(node))return;seen.add(node);if(Array.isArray(node)){for(const item of node)await walkRefs(item,fn,seen);return;}for(const [k,v] of Object.entries(node)){if(k.endsWith('Ref')&&v&&typeof v==='object'&&v.id&&v.mime){await fn(node,k,v);}else if(v&&typeof v==='object')await walkRefs(v,fn,seen);}}
+async function uploadDocuments(state,bid,token,meta){const uploaded=new Set(Array.isArray(meta.uploadedDocIds)?meta.uploadedDocIds:[]);await walkRefs(state,async(owner,key,ref)=>{if(ref.storage!=='app-private'||uploaded.has(String(ref.id)))return;if(!window.AppartmanBackup?.readPrivateDocument)throw new Error('Yerel belge deposuna erişilemiyor.');const data=await window.AppartmanBackup.readPrivateDocument(String(ref.id),ref.mime);const blob=dataUrlBlob(data);const path=encodeURIComponent(bid)+'/'+encodeURIComponent(String(ref.id));const r=await fetch(URL+'/storage/v1/object/'+BUCKET+'/'+path,{method:'POST',headers:{...headers(token),'Content-Type':blob.type||ref.mime,'x-upsert':'true'},body:blob});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||'Belge buluta yüklenemedi: '+ref.id);}uploaded.add(String(ref.id));});meta.uploadedDocIds=[...uploaded];}
+async function downloadDocuments(state,bid,token){await walkRefs(state,async(owner,key,ref)=>{if(ref.storage!=='app-private')return;const path=encodeURIComponent(bid)+'/'+encodeURIComponent(String(ref.id));const r=await fetch(URL+'/storage/v1/object/authenticated/'+BUCKET+'/'+path,{headers:headers(token)});if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e.message||'Bulut belgesi indirilemedi: '+ref.id);}const blob=await r.blob();const data=await blobDataUrl(blob);if(window.AppartmanBackup?.isAndroid&&window.AppartmanBackup.saveSyncedDocument){await window.AppartmanBackup.saveSyncedDocument(String(ref.id),data);}else if(window.AppartmanBackup?.savePrivateDocument){await window.AppartmanBackup.savePrivateDocument(String(ref.id),data,'Belgeler',String(ref.id));}else throw new Error('Yerel belge deposu kullanılamıyor.');});}
+async function cloudRow(bid,token){const rows=await requestRpc('load_building_state',{p_building_id:bid},token);return Array.isArray(rows)&&rows.length?rows[0]:null;}
+async function localJson(state){if(window.__APPartmanExternalizeDocuments)await window.__APPartmanExternalizeDocuments(state);const raw=window.__APPartmanSerializeState?window.__APPartmanSerializeState(state):JSON.stringify(state);if(window.save&&window.save()===false)throw new Error('Yerel kayıt tamamlanamadı; bulut eşitlemesi durduruldu.');return raw;}
+async function applyCloudState(data,bid,token){await downloadDocuments(data,bid,token);const target=window.__APPartmanGetState?.();if(!target)throw new Error('Yerel uygulama verisi bulunamadı.');for(const k of Object.keys(target))delete target[k];Object.assign(target,data);if(window.save&&window.save()===false)throw new Error('Bulut verisi yerel cihaza kaydedilemedi.');window.__APPartmanRender?.();}
+async function syncNow(){
+ if(busy)return;const x=current();if(!x.state||!x.buildingId||!x.localNo||!x.state.cfg?.cloudSetupCompleted||x.state.cfg?.cloudSetupPending)return;
+ const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)return;
+ const userId=String(session.user?.id||'');if(!userId||!x.ws?.authenticated||String(x.ws.userId)!==userId)return;
+ const role=String(x.state.cfg.cloudMembershipRole||'owner');if(!['owner','admin','treasurer'].includes(role))return;
+ busy=true;let meta=metaRead();
+ try{
+  const token=session.access_token;
+  await window.APPartmanCloud.linkLocalBuilding(x.buildingId,x.localNo);
+  const remote=await cloudRow(x.buildingId,token);
+  const raw=apWGet('apt');
+  if(remote){
+   const remoteRevision=Number(remote.revision)||0;
+   const remoteJson=JSON.stringify(remote.data||{});
+   if(!Number.isFinite(remoteRevision)||remoteRevision<1)throw new Error('Bulut sürüm bilgisi geçersiz.');
+   if(meta.revision==null){
+    if(!raw){await applyCloudState(remote.data||{},x.buildingId,token);const local=window.__APPartmanSerializeState?window.__APPartmanSerializeState(window.__APPartmanGetState()):JSON.stringify(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(local),uploadedDocIds:[]};metaWrite(meta);return;}
+    const localState=JSON.parse(raw);
+    const localCanonical=JSON.stringify(localState);
+    if(fingerprint(localCanonical)===fingerprint(remoteJson)){meta={...meta,revision:remoteRevision,localHash:fingerprint(localCanonical),uploadedDocIds:[]};metaWrite(meta);return;}
+    throw new Error('Bu yapı için hem cihazda hem bulutta ayrı kayıtlar var. Güvenli birleştirme yapılmadan üzerine yazılmadı.');
+   }
+   const localState=window.__APPartmanGetState();
+   const localRaw=await localJson(localState);
+   const localHash=fingerprint(localRaw);
+   if(remoteRevision>Number(meta.revision)){
+    if(localHash===meta.localHash){await applyCloudState(remote.data||{},x.buildingId,token);const next=window.__APPartmanSerializeState(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(next)};metaWrite(meta);return;}
+    throw new Error('Bulut başka bir cihazda güncellenmiş. Yerel değişiklikler korunuyor; otomatik üzerine yazma durduruldu.');
+   }
+   if(remoteRevision<Number(meta.revision))throw new Error('Bulut sürümü geriye gitmiş görünüyor. Güvenlik için eşitleme durduruldu.');
+   if(localHash===meta.localHash)return;
+   await uploadDocuments(localState,x.buildingId,token,meta);
+   const key=meta.pendingIdempotencyKey||crypto.randomUUID();
+   meta.pendingIdempotencyKey=key;metaWrite(meta);
+   const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:remoteRevision,p_data:localState,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
+   const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<=remoteRevision)throw new Error('Bulut kayıt sürümü doğrulanamadı.');
+   meta={...meta,revision:savedRevision,localHash,uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);return;
+  }
+  const state=window.__APPartmanGetState();const localRaw=await localJson(state);await uploadDocuments(state,x.buildingId,token,meta);
+  const key=meta.pendingIdempotencyKey||crypto.randomUUID();meta.pendingIdempotencyKey=key;metaWrite(meta);
+  const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:0,p_data:state,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
+  const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<1)throw new Error('İlk bulut kayıt sürümü doğrulanamadı.');
+  meta={...meta,revision:savedRevision,localHash:fingerprint(localRaw),uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);
+ }catch(e){meta.lastError=String(e?.message||e).slice(0,300);meta.lastAttemptAt=Date.now();metaWrite(meta);const msg=String(e?.message||e);if(msg!==lastNotice){lastNotice=msg;try{appToast('Senkronizasyon bekliyor: '+msg,null,null,5000);}catch(_){}}}
+ finally{busy=false;}
+}
+function queue(){if(timer)clearTimeout(timer);timer=setTimeout(syncNow,1500);}
+async function initialize(){if(initialized)return;initialized=true;const x=current();if(x.state?.cfg?.cloudSetupCompleted&&!x.state?.cfg?.cloudSetupPending)await syncNow();}
+window.addEventListener('online',queue);
+window.APPartmanSync={initialize,queue,syncNow,getStatus:()=>metaRead()};
+setTimeout(initialize,1800);
+})();
+</script>
 <!-- APPartman 3.3.1 AUTH + ADRES – eski kayıtlar otomatik misafir alanına aktarılmaz -->
 </body>
 </html>
