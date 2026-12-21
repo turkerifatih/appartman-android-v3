@@ -1598,8 +1598,8 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const markerKey=id=>'appartman_active_building_'+id;
  const pendingSetupKey=id=>'appartman_pending_setup_local_no_'+id;
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
- let localBuildingNo=userId&&buildingId==='setup'?getLocalNo(userId,'setup'):userId?getLocalNo(userId,buildingId):(localStorage.getItem('appartman_active_guest_building_no_v1')||getLocalNo('guest','guest'));
- if(userId&&buildingId==='setup')localStorage.setItem(localNoKey(userId,'setup'),localBuildingNo);
+ let localBuildingNo=userId&&buildingId==='setup'?(localStorage.getItem(pendingSetupKey(userId))||localStorage.getItem('appartman_active_guest_building_no_v1')||getLocalNo(userId,'setup')):userId?getLocalNo(userId,buildingId):(localStorage.getItem('appartman_active_guest_building_no_v1')||getLocalNo('guest','guest'));
+ if(userId&&buildingId==='setup'&&!localStorage.getItem(pendingSetupKey(userId)))localStorage.setItem(localNoKey(userId,'setup'),localBuildingNo);
  let workspace=userId?(buildingId==='setup'?'user:'+userId+':building:setup:'+localBuildingNo:'user:'+userId+':building:'+buildingId):'device:guest:building:'+localBuildingNo;
  // A cached Supabase session is only a candidate identity. Pending setup is separately
  // bound to the same signed-in user and local Yapı No; completed buildings require native verification.
