@@ -60,11 +60,21 @@ class AppBridge(
                             .put("status", "rejected")
                             .put("reason", "IDENTITY_MISMATCH"))
                     } else {
-                        resolve(id, JSONObject()
-                            .put("status", "activated")
-                            .put("userId", result.userId)
-                            .put("buildingId", result.buildingId)
-                            .put("role", result.role))
+                        try {
+                            workspaceManager.copyGuestWorkspaceToCurrent(installationId, localBuildingNo)
+                            try { storage.copyGuestPublicWorkspace(installationId, localBuildingNo) }
+                            catch (publicCopyError: Exception) { android.util.Log.w("APPartmanStorage", "Misafir ortak klasör kopyası ertelendi; kaynak korunuyor.", publicCopyError) }
+                            resolve(id, JSONObject()
+                                .put("status", "activated")
+                                .put("userId", result.userId)
+                                .put("buildingId", result.buildingId)
+                                .put("role", result.role))
+                        } catch (copyError: Exception) {
+                            workspaceManager.lockWorkspace()
+                            resolve(id, JSONObject()
+                                .put("status", "temporary_failure")
+                                .put("reason", copyError.message ?: "Yerel dosyalar hesap alanına kopyalanamadı."))
+                        }
                     }
                 }
                 is SessionVerifier.Result.Rejected -> resolve(id, JSONObject()
