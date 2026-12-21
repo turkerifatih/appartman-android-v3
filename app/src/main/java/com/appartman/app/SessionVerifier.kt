@@ -159,11 +159,10 @@ class SessionVerifier(
         val savedLocalBuildingNo = verifiedPrefs.getString(KEY_LOCAL_BUILDING_NO, null)
         val verifiedAt = verifiedPrefs.getLong(KEY_VERIFIED_AT, 0L)
         val ageMs = System.currentTimeMillis() - verifiedAt
-        // Offline restore is installation-local, account/building-bound and time-limited.
-        // Access tokens rotate; requiring the same token would incorrectly lock out a valid
-        // previously verified workspace after a normal Supabase refresh.
+        // Offline restore is installation-local and bound to the exact account, building and local Yapı No.
+        // Local records remain available offline indefinitely after a successful online verification.
         if (user != savedUser || building != savedBuilding || savedLocalBuildingNo != localBuildingNo || verifiedAt <= 0L ||
-            ageMs < 0L || ageMs > OFFLINE_VERIFICATION_TTL_MS) {
+            ageMs < 0L) {
             return Result.Rejected(Rejection.NOT_A_MEMBER)
         }
         val role = verifiedPrefs.getString(KEY_ROLE, null)?.takeIf { it.isNotBlank() }
@@ -238,7 +237,6 @@ class SessionVerifier(
         private const val KEY_ROLE = "last_verified_role"
         private const val KEY_ACCESS_TOKEN_SHA256 = "verified_access_token_sha256" // retained for backwards-compatible preference migration
         private const val KEY_VERIFIED_AT = "last_verified_at_epoch_ms"
-        private const val OFFLINE_VERIFICATION_TTL_MS = 30L * 24L * 60L * 60L * 1000L
         private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
     }
 }
