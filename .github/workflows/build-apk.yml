@@ -2,7 +2,7 @@ name: APPartman Android TEST APK
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "3.2.3-test", "3.3.0-supabase-test" ]
   workflow_dispatch:
 
 permissions:
@@ -27,13 +27,43 @@ jobs:
         with:
           gradle-version: "8.9"
 
+      - name: Validate embedded JavaScript syntax
+        run: |
+          node <<'NODE'
+          const fs = require('fs');
+          const vm = require('vm');
+          const html = fs.readFileSync('app/src/main/assets/index.html', 'utf8');
+          const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+          if (!scripts.length) throw new Error('No inline script blocks found');
+          let checked = 0;
+          for (let i = 0; i < scripts.length; i++) {
+            const attrs = scripts[i][1] || '';
+            if (/type\s*=\s*["'](?:application\/json|application\/ld\+json|text\/template)/i.test(attrs)) continue;
+            const code = scripts[i][2] || '';
+            if (!code.trim()) continue;
+            try { new vm.Script(code, { filename: 'index.html:inline-script-' + (i + 1) }); checked++; }
+            catch (error) {
+              console.error('JavaScript syntax error in script block', i + 1);
+              console.error(error.stack);
+              process.exit(1);
+            }
+          }
+          console.log('Validated', checked, 'inline JavaScript blocks.');
+          NODE
+
+      - name: Run workspace isolation regression test
+        run: node docs/test-workspace-isolation.js
+
+      - name: Run APPartman static integration audit
+        run: node docs/test-ap33-static-audit.js
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload TEST APK
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.0.0-TEST
+          name: APPartman-3.3.0-TEST
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
