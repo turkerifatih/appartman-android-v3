@@ -7460,6 +7460,7 @@ async function openMyBuildings(){
 }
 function switchLocalBuilding(localNo){(async()=>{try{if(save()===false)throw new Error('Mevcut yapı kaydedilemedi.');if(window.AppartmanBackup?.isAndroid)await window.AppartmanBackup.activateGuestWorkspace(localNo);window.APPartmanWorkspace?.guest(localNo);cl();location.reload();}catch(e){appToast('Yerel yapı açılamadı: '+(e?.message||e),null,null,4500);}})();}
 function startNewCloudBuilding(){cl();if(!window.__APPartmanStartNewBuilding){appAlert('Yeni yapı kurulum ekranı henüz hazır değil.');return;}window.__APPartmanStartNewBuilding();}
+function startNewOfflineBuilding(){cl();if(!window.__APPartmanStartNewOfflineBuilding){appAlert('Yeni yerel yapı kurulumu açılamadı.');return;}window.__APPartmanStartNewOfflineBuilding();}
 async function switchMyBuilding(buildingId){
  try{
   const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)throw new Error('Yapı değiştirmek için giriş yapmalısınız.');
