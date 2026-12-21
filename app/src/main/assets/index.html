@@ -1599,8 +1599,6 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
  let localBuildingNo=getLocalNo(userId,buildingId);
  let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest';
- // Offline-first handoff: preserve the guest snapshot in the account's setup namespace before app state loads.
- if(userId&&buildingId==='setup'){const guestWs='device:guest';KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  // A cached Supabase session is only a candidate identity. The native verifier must
  // already have activated this exact account/building before app data can be read.
  let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId,localBuildingNo));
@@ -1608,12 +1606,14 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const enc=x=>encodeURIComponent(String(x||''));
  const key=(base,ws=workspace)=>base+'::ap33::'+enc(ws);
  const has=(k)=>localStorage.getItem(k)!==null;
+ // Offline-first handoff: preserve the guest snapshot in the account's setup namespace before app state loads.
+ if(userId&&buildingId==='setup'){const guestWs='device:guest';KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  const isAndroid=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function');
  const nativeMatches=(u,b,n)=>!isAndroid||window.AppartmanBridge.isActiveWorkspace(String(u||''),String(b||''),String(n||''))===true;
  const requireVerified=()=>{
   if(!verified)throw new Error('Kullanıcı çalışma alanı doğrulanmadan yerel kayıtlara erişilemez.');
   if(pendingSetup){const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==String(userId).toLowerCase())throw new Error('İlk kurulum oturumu doğrulanamadı.');return;}
-  if(!nativeMatches(userId,buildingId))throw new Error('Android çalışma alanı kilitli veya başka bir hesaba ait.');
+  if(!nativeMatches(userId,buildingId,localBuildingNo))throw new Error('Android çalışma alanı kilitli veya başka bir hesaba ait.');
  };
  // Eski global kayıtlar bilinçli olarak hiçbir çalışma alanına otomatik atanmaz.
  // Orijinal anahtarlar yerinde bırakılır; ileride kullanıcı onaylı taşıma önizlemesi sunulur.
