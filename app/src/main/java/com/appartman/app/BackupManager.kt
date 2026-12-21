@@ -42,7 +42,7 @@ class BackupManager(
         }
         var parent = ensureDirectory(root(), top)
         parent = ensureDirectory(parent, accountPart)
-        val legacy = legacyBuildingPart?.let { parent.findFile(it)?.takeIf(DocumentFile::isDirectory) }
+        val legacy = legacyBuildingPart?.let { parent.findFile(it)?.takeIf { folder -> folder.isDirectory } }
         val localRoot = ensureDirectory(parent, workspace().localBuildingNo)
         if (legacy != null && legacy.uri != localRoot.uri) copyDirectoryContents(legacy, localRoot)
         else if (identity is WorkspaceManager.WorkspaceIdentity.Guest) copyDirectoryContents(parent, localRoot, workspace().localBuildingNo)
