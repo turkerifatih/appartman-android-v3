@@ -1598,7 +1598,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const markerKey=id=>'appartman_active_building_'+id;
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
  let localBuildingNo=getLocalNo(userId,buildingId);
- let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest';
+ let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest:building:'+localBuildingNo;
  // A cached Supabase session is only a candidate identity. The native verifier must
  // already have activated this exact account/building before app data can be read.
  let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId,localBuildingNo));
@@ -1606,6 +1606,8 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const enc=x=>encodeURIComponent(String(x||''));
  const key=(base,ws=workspace)=>base+'::ap33::'+enc(ws);
  const has=(k)=>localStorage.getItem(k)!==null;
+ // One-time migration from the former single guest namespace; source keys remain intact.
+ if(!userId){const oldGuest='device:guest';KEYS.forEach(k=>{const from=key(k,oldGuest),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  // Offline-first handoff: preserve the guest snapshot in the account's setup namespace before app state loads.
  if(userId&&buildingId==='setup'){const guestWs='device:guest';KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  const isAndroid=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function');
@@ -1632,7 +1634,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(u))throw new Error('Kurulum için doğrulanmış kullanıcı kimliği gerekli.');
   const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==u.toLowerCase())throw new Error('İlk kurulum oturumu kullanıcı kimliğiyle eşleşmiyor.');
   userId=u;buildingId='setup';localBuildingNo=String(localNoValue||getLocalNo('guest','guest'));if(!/^YAPI-[0-9]{4,8}$/.test(localBuildingNo))throw new Error('Yerel Yapı No geçersiz.');workspace='user:'+u+':building:setup';verified=true;pendingSetup=true;localStorage.setItem(localNoKey(u,'setup'),localBuildingNo);
-  const guestWs='device:guest',pendingWs=workspace;KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,pendingWs);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
+  const guestWs='device:guest:building:'+localBuildingNo,pendingWs=workspace;KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,pendingWs);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
  }
  function bindBuilding(id){
   requireVerified();
@@ -1649,7 +1651,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   const n=String(localNoValue||getLocalNo('guest','guest'));
   if(!/^YAPI-[0-9]{4,8}$/.test(n))throw new Error('Yerel Yapı No geçersiz.');
   if(isAndroid&&!nativeMatches('','guest',n))throw new Error('Android misafir çalışma alanı etkinleştirilmeden yerel alan değiştirilemez.');
-  localStorage.removeItem(SESSION);userId='';buildingId='guest';localBuildingNo=n;workspace='device:guest';verified=true;pendingSetup=false;localStorage.setItem(localNoKey('guest','guest'),n);
+  localStorage.removeItem(SESSION);userId='';buildingId='guest';localBuildingNo=n;workspace='device:guest:building:'+n;verified=true;pendingSetup=false;localStorage.setItem(localNoKey('guest','guest'),n);
  }
  function get(base){try{requireVerified();}catch(_){return null;}return localStorage.getItem(key(base));}
  function set(base,value){requireVerified();localStorage.setItem(key(base),value);}
