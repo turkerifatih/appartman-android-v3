@@ -23,6 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
 class WorkspaceManager(context: Context) {
     private val appContext = context.applicationContext
     private val root = File(appContext.filesDir, "workspaces_v1").apply { mkdirs() }
+    private val migrationPrefs = appContext.getSharedPreferences("appartman_workspace_migrations_v1", Context.MODE_PRIVATE)
     @Volatile private var active: WorkspaceIdentity? = null
 
     sealed class WorkspaceIdentity {
@@ -100,12 +101,36 @@ class WorkspaceManager(context: Context) {
             is WorkspaceIdentity.Guest -> "guest/${digest(identity.installationId)}"
             is WorkspaceIdentity.Account -> "users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}"
         }
-        val base = File(root, namespace).canonicalFile
-        check(base.path.startsWith(root.canonicalPath + File.separator)) { "Çalışma alanı yolu geçersiz." }
+        val legacyBase = File(root, namespace).canonicalFile
+        check(legacyBase.path.startsWith(root.canonicalPath + File.separator)) { "Çalışma alanı yolu geçersiz." }
+        val base = File(legacyBase, identity.localBuildingNo).canonicalFile
+        check(base.path.startsWith(legacyBase.path + File.separator)) { "Yerel Yapı No klasör yolu geçersiz." }
+        val migrationKey = "copied_" + digest(identityKey(identity)) + "_" + identity.localBuildingNo
+        if (!migrationPrefs.getBoolean(migrationKey, false)) {
+            if (legacyBase.exists() && legacyBase.isDirectory) copyLegacyContents(legacyBase, base, identity.localBuildingNo)
+            else check(base.mkdirs() || base.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
+            migrationPrefs.edit().putBoolean(migrationKey, true).apply()
+        }
+        check(base.mkdirs() || base.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
         val dirs = listOf("Veriler", "Belgeler", "Makbuzlar", "Kararlar", "Yedekler", "Loglar")
             .associateWith { name -> File(base, name).apply { if (!exists()) check(mkdirs()) { "$name klasörü oluşturulamadı." }; check(isDirectory) } }
         return Workspace(identity, base, dirs.getValue("Veriler"), dirs.getValue("Belgeler"),
             dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"), identity.localBuildingNo)
+    }
+
+    /** Copy pre-YAPI workspace files once; the original source remains untouched as rollback. */
+    private fun copyLegacyContents(source: File, target: File, skipName: String) {
+        check(target.mkdirs() || target.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
+        source.listFiles()?.forEach { item ->
+            if (item.name == skipName) return@forEach
+            val destination = File(target, item.name)
+            if (item.isDirectory) {
+                if (!destination.exists()) check(destination.mkdirs()) { "Eski klasör kopyalanamadı: ${item.name}" }
+                copyLegacyContents(item, destination, "")
+            } else if (item.isFile && !destination.exists()) {
+                item.copyTo(destination, overwrite = false)
+            }
+        }
     }
 
     /** AES-256-GCM encryption. The key never leaves Android Keystore. */
