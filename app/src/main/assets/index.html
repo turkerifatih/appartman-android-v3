@@ -1588,21 +1588,26 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
 (()=>{
  'use strict';
  const SESSION='appartman_supabase_session_v1';
+ const LOCAL_COUNTER='appartman_local_building_counter_v1';
+ const localNoKey=(u,b)=>'appartman_local_building_no_'+(u||'guest')+'_'+(b||'guest');
+ function allocateLocalNo(){let n=Number(localStorage.getItem(LOCAL_COUNTER)||0);if(!Number.isSafeInteger(n)||n<0)n=0;n++;localStorage.setItem(LOCAL_COUNTER,String(n));return 'YAPI-'+String(n).padStart(4,'0');}
+ function getLocalNo(u,b){const k=localNoKey(u,b);let v=localStorage.getItem(k);if(!/^YAPI-[0-9]{4,8}$/.test(v||'')){v=allocateLocalNo();localStorage.setItem(k,v);}return v;}
  const KEYS=['apt','appartman_projects_v1','appartman_permanent_doc_seq_v1','appartman_last_backup_info_v1','appartman_virtual_date_v1','appartman.deviceDateGuard.v1','appartman_critical_error_logs_v1','appartman_corrupt_apt_recovery_v1','appartman_address_catalog_cache_v1'];
  const readSession=()=>{try{return JSON.parse(localStorage.getItem(SESSION)||'null')}catch(_){return null}};
  const session=readSession(),uid=String(session?.user?.id||'');
  const markerKey=id=>'appartman_active_building_'+id;
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
+ let localBuildingNo=getLocalNo(userId,buildingId);
  let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest';
  // A cached Supabase session is only a candidate identity. The native verifier must
  // already have activated this exact account/building before app data can be read.
- let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId));
+ let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId,localBuildingNo));
  let pendingSetup=false;
  const enc=x=>encodeURIComponent(String(x||''));
  const key=(base,ws=workspace)=>base+'::ap33::'+enc(ws);
  const has=(k)=>localStorage.getItem(k)!==null;
  const isAndroid=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function');
- const nativeMatches=(u,b)=>!isAndroid||window.AppartmanBridge.isActiveWorkspace(String(u||''),String(b||''))===true;
+ const nativeMatches=(u,b,n)=>!isAndroid||window.AppartmanBridge.isActiveWorkspace(String(u||''),String(b||''),String(n||''))===true;
  const requireVerified=()=>{
   if(!verified)throw new Error('Kullanıcı çalışma alanı doğrulanmadan yerel kayıtlara erişilemez.');
   if(pendingSetup){const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==String(userId).toLowerCase())throw new Error('İlk kurulum oturumu doğrulanamadı.');return;}
@@ -1610,25 +1615,26 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  };
  // Eski global kayıtlar bilinçli olarak hiçbir çalışma alanına otomatik atanmaz.
  // Orijinal anahtarlar yerinde bırakılır; ileride kullanıcı onaylı taşıma önizlemesi sunulur.
- function activate(uidValue,bidValue){
+ function activate(uidValue,bidValue,localNoValue){
   const u=String(uidValue||'');if(!u)throw new Error('Kullanıcı kimliği olmadan hesap çalışma alanı açılamaz.');
-  const b=String(bidValue||'setup');
-  if(!nativeMatches(u,b))throw new Error('Android kullanıcı/yapı doğrulaması tamamlanmadan hesap alanı açılamaz.');
-  const changed=userId!==u||buildingId!==b||!verified;
-  userId=u;buildingId=b;workspace='user:'+u+':building:'+b;verified=true;pendingSetup=false;
-  localStorage.setItem(markerKey(u),b);
+  const b=String(bidValue||'setup'),n=String(localNoValue||getLocalNo(u,b));
+  if(!/^YAPI-[0-9]{4,8}$/.test(n))throw new Error('Yerel Yapı No geçersiz.');
+  if(!nativeMatches(u,b,n))throw new Error('Android kullanıcı/yapı doğrulaması tamamlanmadan hesap alanı açılamaz.');
+  const changed=userId!==u||buildingId!==b||localBuildingNo!==n||!verified;
+  userId=u;buildingId=b;localBuildingNo=n;workspace='user:'+u+':building:'+b;verified=true;pendingSetup=false;
+  localStorage.setItem(markerKey(u),b);localStorage.setItem(localNoKey(u,b),n);
   return changed;
  }
- function activatePendingSetup(uidValue){
+ function activatePendingSetup(uidValue,localNoValue){
   const u=String(uidValue||'');
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(u))throw new Error('Kurulum için doğrulanmış kullanıcı kimliği gerekli.');
   const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==u.toLowerCase())throw new Error('İlk kurulum oturumu kullanıcı kimliğiyle eşleşmiyor.');
-  userId=u;buildingId='setup';workspace='user:'+u+':building:setup';verified=true;pendingSetup=true;
+  userId=u;buildingId='setup';localBuildingNo=String(localNoValue||getLocalNo('guest','guest'));if(!/^YAPI-[0-9]{4,8}$/.test(localBuildingNo))throw new Error('Yerel Yapı No geçersiz.');workspace='user:'+u+':building:setup';verified=true;pendingSetup=true;localStorage.setItem(localNoKey(u,'setup'),localBuildingNo);
  }
  function bindBuilding(id){
   requireVerified();
   const b=String(id||'');if(!userId||!b)throw new Error('Yapı kimliği doğrulanamadı.');
-  if(!nativeMatches(userId,b))throw new Error('Yeni bina için Android üyelik doğrulaması tamamlanmadı.');
+  if(!nativeMatches(userId,b,localBuildingNo))throw new Error('Yeni bina için Android üyelik doğrulaması tamamlanmadı.');
   const old=workspace,next='user:'+userId+':building:'+b;
   if(old===next)return;
   const targetHasData=KEYS.some(k=>has(key(k,next)));
@@ -1636,14 +1642,16 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   KEYS.forEach(k=>{const from=key(k,old),to=key(k,next);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
   buildingId=b;workspace=next;pendingSetup=false;localStorage.setItem(markerKey(userId),b);
  }
- function guest(){
-  if(isAndroid&&!nativeMatches('','guest'))throw new Error('Android misafir çalışma alanı etkinleştirilmeden yerel alan değiştirilemez.');
-  localStorage.removeItem(SESSION);userId='';buildingId='guest';workspace='device:guest';verified=true;pendingSetup=false;
+ function guest(localNoValue){
+  const n=String(localNoValue||getLocalNo('guest','guest'));
+  if(!/^YAPI-[0-9]{4,8}$/.test(n))throw new Error('Yerel Yapı No geçersiz.');
+  if(isAndroid&&!nativeMatches('','guest',n))throw new Error('Android misafir çalışma alanı etkinleştirilmeden yerel alan değiştirilemez.');
+  localStorage.removeItem(SESSION);userId='';buildingId='guest';localBuildingNo=n;workspace='device:guest';verified=true;pendingSetup=false;localStorage.setItem(localNoKey('guest','guest'),n);
  }
  function get(base){try{requireVerified();}catch(_){return null;}return localStorage.getItem(key(base));}
  function set(base,value){requireVerified();localStorage.setItem(key(base),value);}
  function remove(base){requireVerified();localStorage.removeItem(key(base));}
- window.APPartmanWorkspace={activate,activatePendingSetup,bindBuilding,guest,get,set,remove,keyFor:base=>key(base),get current(){return {userId,buildingId,workspace,authenticated:verified&&!!userId&&!pendingSetup,verified,pendingSetup}},get keys(){return KEYS.slice()}};
+ window.APPartmanWorkspace={activate,activatePendingSetup,bindBuilding,guest,get,set,remove,keyFor:base=>key(base),get current(){return {userId,buildingId,localBuildingNo,workspace,authenticated:verified&&!!userId&&!pendingSetup,verified,pendingSetup}},getLocalNo:(u,b)=>getLocalNo(String(u||''),String(b||'guest')),get keys(){return KEYS.slice()}};
  window.apWorkspaceKey=base=>key(base);
 })();
 const apWGet=k=>window.APPartmanWorkspace?window.APPartmanWorkspace.get(k):localStorage.getItem(k);
