@@ -7553,6 +7553,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 const URL=window.APPartmanCloud?.url||'https://odsqjtjqodkwfvnwehus.supabase.co';
 const KEY='sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi';
 const BUCKET='appartman-documents';
+const makeUuid=()=>window.crypto?.randomUUID?window.crypto.randomUUID():('xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16);}));
 let timer=null,busy=false,initialized=false,lastNotice='';
 const headers=token=>({'apikey':KEY,'Authorization':'Bearer '+token});
 const metaRead=()=>{try{return JSON.parse(apWGet('appartman_sync_meta_v1')||'{}')}catch(_){return {}}};
@@ -7600,7 +7601,7 @@ async function syncNow(){
    if(remoteRevision<Number(meta.revision))throw new Error('Bulut sürümü geriye gitmiş görünüyor. Güvenlik için eşitleme durduruldu.');
    if(localHash===meta.localHash)return;
    await uploadDocuments(localState,x.buildingId,token,meta);
-   const key=meta.pendingIdempotencyKey||crypto.randomUUID();
+   const key=meta.pendingIdempotencyKey||makeUuid();
    meta.pendingIdempotencyKey=key;metaWrite(meta);
    const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:remoteRevision,p_data:localState,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
    const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<=remoteRevision)throw new Error('Bulut kayıt sürümü doğrulanamadı.');
