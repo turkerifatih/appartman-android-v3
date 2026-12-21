@@ -33,17 +33,39 @@ class BackupManager(
         return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.")
     }
 
-    /** Account/guest namespace is hashed; UUIDs are not exposed in public folder names. */
+    /** Human-readable local building folder; legacy hashed folders are copied, never deleted. */
     private fun scopedRoot(): DocumentFile {
         val identity = workspace().identity
-        val (top, accountPart, buildingPart) = when (identity) {
+        val (top, accountPart, legacyBuildingPart) = when (identity) {
             is WorkspaceManager.WorkspaceIdentity.Guest -> Triple("Misafir", digest(identity.installationId), null)
             is WorkspaceManager.WorkspaceIdentity.Account -> Triple("Hesaplar", digest(identity.userId), digest(identity.buildingId))
         }
-        var current = ensureDirectory(root(), top)
-        current = ensureDirectory(current, accountPart)
-        if (buildingPart != null) current = ensureDirectory(current, buildingPart)
-        return current
+        var parent = ensureDirectory(root(), top)
+        parent = ensureDirectory(parent, accountPart)
+        val legacy = legacyBuildingPart?.let { parent.findFile(it)?.takeIf(DocumentFile::isDirectory) }
+        val localRoot = ensureDirectory(parent, workspace().localBuildingNo)
+        if (legacy != null && legacy.uri != localRoot.uri) copyDirectoryContents(legacy, localRoot)
+        else if (identity is WorkspaceManager.WorkspaceIdentity.Guest) copyDirectoryContents(parent, localRoot, workspace().localBuildingNo)
+        return localRoot
+    }
+
+    /** Idempotent, non-destructive migration: source folders remain as recovery copies. */
+    private fun copyDirectoryContents(source: DocumentFile, target: DocumentFile, skipName: String? = null) {
+        source.listFiles().forEach { item ->
+            val name = item.name ?: return@forEach
+            if (name == skipName || name.contains(".tmp-") || name.contains(".bak-")) return@forEach
+            if (item.isDirectory) {
+                val child = ensureDirectory(target, name)
+                copyDirectoryContents(item, child)
+            } else if (item.isFile && target.findFile(name) == null) {
+                val mime = context.contentResolver.getType(item.uri) ?: "application/octet-stream"
+                val created = target.createFile(mime, name) ?: error("Eski dosya yeni yapı klasörüne kopyalanamadı: $name")
+                context.contentResolver.openInputStream(item.uri)?.use { input ->
+                    context.contentResolver.openOutputStream(created.uri, "w")?.use { output -> input.copyTo(output) }
+                        ?: error("Yeni dosya yazılamadı: $name")
+                } ?: error("Eski dosya okunamadı: $name")
+            }
+        }
     }
 
     fun ensureAppFolders() {
