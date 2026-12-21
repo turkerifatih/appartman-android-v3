@@ -7443,17 +7443,34 @@ window.addEventListener('load',function(){setTimeout(function(){
 @media(max-height:760px){.ap33-setup-backdrop{padding-top:12px!important;padding-bottom:18px!important}.ap33-setup-card{padding:18px 18px!important}.ap33-setup-card .welcome-logo{max-width:210px!important;margin-bottom:8px!important}.ap33-setup-card .ap33-auth-heading{margin-bottom:6px!important}.ap33-setup-card .ap33-auth-sub{margin-bottom:10px!important}.ap33-setup-card .ap33-auth-field{margin:6px 0!important}}
 </style>
 <script id="ap33-multibuilding-ui-script">
-function openMyBuildings(){
+async function openMyBuildings(){
  const host=document.getElementById('sh');if(!host)return;
- const count=1; // Ön yüz hazırlığı: gerçek yapı sayısı ve liste Supabase üyelikleri bağlandığında kullanılacak.
- const atLimit=count>=2;
- host.innerHTML=`<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true" aria-labelledby="ap33MbTitle">
-  <div class="ap33-mb-head"><h2 id="ap33MbTitle">Yapılarım</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="cl()">Kapat</button></div>
-  <p class="ap33-mb-sub">Hesabınıza bağlı apartman ve siteleri buradan yönetin.</p>
-  <button type="button" class="ap33-mb-row" onclick="cl();openBuildingInfoForm()" aria-label="${esc(buildingName()||'Yapı bilgilerini düzenle')}"><span class="ap33-mb-meta"><span class="ap33-mb-name">${esc(buildingName()||'Yapı adı girilmemiş')}</span><span class="ap33-mb-address">${esc(buildingAddress()||'Adres bilgisi girilmemiş')}</span></span><span class="ap33-mb-active">Aktif yapı</span></button>
-  <button type="button" class="ap33-mb-action" ${atLimit?'disabled':''} onclick="appAlert('Yeni yapı ekleme, yapı verilerinin birbirinden ayrılması ve Supabase çoklu yapı kaydı tamamlandığında etkinleştirilecek. Mevcut yapı bilgileriniz bu işlemle değiştirilmeyecek.');">＋ Yeni Yapı Ekle</button>
-  <p class="ap33-mb-limit">Hesap başına en fazla 2 yapı yönetilebilir. Şu anki ön yüz hazırlığında yalnızca mevcut yerel yapı gösterilir. Yapı değiştirme ve yeni yapı kaydetme, veri ayrımı ile Supabase bağlantısı tamamlanınca etkinleştirilecektir.</p>
- </section></div>`;
+ host.innerHTML='<div class="ap33-mb-backdrop"><section class="ap33-mb-card"><h2>Yapılarım</h2><p class="ap33-mb-sub">Yapı listesi yükleniyor…</p></section></div>';
+ let memberships=[],isAccount=false;
+ try{
+  const session=window.APPartmanCloud?.getSession?.();
+  if(session?.access_token&&session?.user?.id){const user=await window.APPartmanCloud.getCurrentUser();memberships=await window.APPartmanCloud.getMemberships(user.id);isAccount=true;S.cfg=S.cfg||{};S.cfg.cloudMemberships=memberships.map(m=>({buildingId:String(m.building_id),role:m.role,name:m.buildings?.name||'',address:m.buildings?.address||'',localBuildingNo:window.APPartmanWorkspace?.getLocalNo?.(user.id,String(m.building_id))||''}));}
+ }catch(e){appToast('Yapı listesi alınamadı: '+(e?.message||'Bağlantıyı kontrol edin.'),null,null,4200);}
+ const activeId=String(S?.cfg?.cloudBuildingId||'');
+ const currentLocal=window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001';
+ const rows=isAccount&&memberships.length?memberships.map(m=>{const id=String(m.building_id),name=m.buildings?.name||'İsimsiz yapı',address=m.buildings?.address||'',localNo=window.APPartmanWorkspace?.getLocalNo?.(window.APPartmanWorkspace?.current?.userId||'',id)||'—',active=id===activeId;return '<button type="button" class="ap33-mb-row" onclick="switchMyBuilding(\''+id+'\')"><span class="ap33-mb-meta"><span class="ap33-mb-name">'+esc(name)+'</span><span class="ap33-mb-address">'+esc(address)+'</span><span class="ap33-mb-address">Yerel No: '+esc(localNo)+'</span></span><span class="ap33-mb-active">'+(active?'Aktif yapı':'Aç')+'</span></button>';}).join(''):'<button type="button" class="ap33-mb-row" onclick="cl();openBuildingInfoForm()"><span class="ap33-mb-meta"><span class="ap33-mb-name">'+esc(buildingName()||'Yerel yapı')+'</span><span class="ap33-mb-address">'+esc(buildingAddress()||'Adres bilgisi girilmemiş')+'</span><span class="ap33-mb-address">Yerel No: '+esc(currentLocal)+'</span></span><span class="ap33-mb-active">Aktif yapı</span></button>';
+ const count=memberships.length,atLimit=count>=2;
+ host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true" aria-labelledby="ap33MbTitle"><div class="ap33-mb-head"><h2 id="ap33MbTitle">Yapılarım</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="cl()">Kapat</button></div><p class="ap33-mb-sub">'+(isAccount?'Hesabınıza bağlı yapılar.':'Bu cihazdaki çevrimdışı yapı.')+'</p>'+rows+'<button type="button" class="ap33-mb-action" '+(!isAccount||atLimit?'disabled':'')+' onclick="appAlert(\'İkinci yapı oluşturma ekranı, ilk yapıdan bağımsız yeni kayıt akışıyla etkinleştirilecek. Mevcut yapı verileriniz korunuyor.\');">＋ Yeni Yapı Ekle</button><p class="ap33-mb-limit">Hesap başına en fazla 2 yapı. Her yapı kendi yerel Yapı No klasöründe ve ayrı bulut kimliğiyle saklanır.</p></section></div>';
+}
+async function switchMyBuilding(buildingId){
+ try{
+  const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)throw new Error('Yapı değiştirmek için giriş yapmalısınız.');
+  const user=await window.APPartmanCloud.getCurrentUser();const memberships=await window.APPartmanCloud.getMemberships(user.id);
+  const membership=memberships.find(m=>String(m.building_id)===String(buildingId));if(!membership)throw new Error('Bu yapı hesabınıza bağlı değil.');
+  if(String(S?.cfg?.cloudBuildingId||'')===String(buildingId)){cl();return;}
+  if(save()===false)throw new Error('Mevcut yapının yerel kayıtları kaydedilemedi. Yapı değiştirilmedi.');
+  const localNo=window.APPartmanWorkspace?.getLocalNo?.(user.id,String(buildingId));if(!localNo)throw new Error('Yerel Yapı No oluşturulamadı.');
+  if(window.AppartmanBackup?.isAndroid){const check=await window.AppartmanBackup.verifyAccountWorkspace(session.access_token,user.id,String(buildingId),localNo);if(!['activated','offline_restored'].includes(check?.status))throw new Error(check?.reason||'Yeni yapı çalışma alanı doğrulanamadı.');}
+  await window.APPartmanCloud.linkLocalBuilding(String(buildingId),localNo);
+  const changed=window.APPartmanWorkspace?.activate(user.id,String(buildingId),localNo);
+  S.cfg=S.cfg||{};S.cfg.cloudMemberships=memberships.map(m=>({buildingId:String(m.building_id),role:m.role,name:m.buildings?.name||'',address:m.buildings?.address||''}));S.cfg.cloudBuildingId=String(buildingId);S.cfg.cloudMembershipRole=membership.role;S.cfg.cloudSetupCompleted=true;S.cfg.cloudSetupPending=false;
+  cl();if(changed){location.reload();return;}if(save()===false)throw new Error('Seçilen yapı yerel olarak etkinleştirilemedi.');refreshBuildingIdentity();R();
+ }catch(e){appToast('Yapı değiştirilemedi: '+(e?.message||e),null,null,4800);}
 }
 </script>
 
