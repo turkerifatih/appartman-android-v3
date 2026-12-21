@@ -2933,6 +2933,7 @@ const cm=()=>localISODate().slice(0,7), td=()=>localISODate();
 const AP_DEVICE_DATE_GUARD_KEY='appartman.deviceDateGuard.v1';
 const AP_DEVICE_DATE_MAX_FORWARD_DAYS=31;
 function apRealDeviceDay(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');}
+async function apSyncTrustedServerDate(){try{const r=await fetch('https://odsqjtjqodkwfvnwehus.supabase.co/auth/v1/health',{method:'GET',cache:'no-store',headers:{'Cache-Control':'no-cache'}});if(!r.ok)throw new Error('Sunucu tarih servisi yanıt vermedi.');const raw=r.headers.get('Date');if(!raw)throw new Error('Sunucu tarih başlığı erişilebilir değil.');const epoch=Date.parse(raw);if(!Number.isFinite(epoch))throw new Error('Sunucu tarihi okunamadı.');const day=new Date(epoch).toISOString().slice(0,10),state=apReadDeviceDateGuard();const previous=String(state.lastServerDate||state.lastTrustedDate||'');const a=apDateDayNumber(previous),b=apDateDayNumber(day);if(Number.isFinite(a)&&Number.isFinite(b)&&b<a)throw new Error('Sunucu tarih bilgisi önceki doğrulamadan eski.');const next={...state,lastServerDate:day,lastServerVerifiedAt:Date.now(),lastTrustedDate:day,blocked:false,reason:'',serverVerified:true};apWriteDeviceDateGuard(next);window.__AP_TRUSTED_SERVER_DAY=day;return {ok:true,day};}catch(e){window.__AP_TRUSTED_SERVER_DATE_ERROR=String(e?.message||e);return {ok:false,error:window.__AP_TRUSTED_SERVER_DATE_ERROR};}}
 function apDateDayNumber(day){if(!/^\d{4}-\d{2}-\d{2}$/.test(String(day||'')))return NaN;const d=new Date(day+'T12:00:00');return Number.isFinite(d.getTime())&&apLocalDate(d)===day?Math.floor(d.getTime()/86400000):NaN;}
 function apReadDeviceDateGuard(){try{const v=JSON.parse(apWGet(AP_DEVICE_DATE_GUARD_KEY)||'null');return v&&typeof v==='object'&&!Array.isArray(v)?v:{};}catch(_){return {};}}
 function apWriteDeviceDateGuard(v){try{apWSet(AP_DEVICE_DATE_GUARD_KEY,JSON.stringify(v));return true;}catch(e){apLogError('device-date-guard-save',e);return false;}}
@@ -7199,7 +7200,7 @@ setTimeout(()=>{try{
 }catch(e){
  try{const root=document.getElementById('app');if(root)root.innerHTML='<section class="page-view"><h1>Başlangıç hatası</h1><div class="card"><div class="empty">'+String(e&&e.message||e).replace(/[&<>]/g,' ')+'</div></div></section>';}catch(_){}
 }},1200);
-setTimeout(()=>{try{const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('startup-date-check',e);}},900);window.addEventListener('focus',()=>{try{const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('focus-date-check',e);}});document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('visibility-date-check',e);}}});
+setTimeout(async()=>{try{await apSyncTrustedServerDate();const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('startup-date-check',e);}},900);window.addEventListener('focus',()=>{try{const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('focus-date-check',e);}});document.addEventListener('visibilitychange',()=>{if(!document.hidden){try{const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}runAutomaticDuesAtBoundary();}catch(e){apLogError('visibility-date-check',e);}}});
 /* Uygulama açık bırakılırsa gün/ay değişimini de yakala. Gün anahtarı aynı olduğu sürece mali işlem tekrarlanmaz. */
 if(!window.__apAutomaticDuesWatch){window.__apAutomaticDuesWatch=setInterval(()=>{if(document.hidden)return;try{if(!window.__AP_TEST_DATE){const st=apDeviceDateStatus(true);if(st.blocked){apShowDateGuardWarning(st);return;}}runAutomaticDuesAtBoundary();}catch(e){apLogError('automatic-dues-watch',e);}},60000);}
 
@@ -7494,7 +7495,7 @@ function openMyBuildings(){
    if(!restored)appAlert((e?.message||'Supabase üyelik kontrolü yapılamadı.')+'\n\nMevcut yerel kayıtlarınız korunuyor. Üyelik doğrulanmadan yeni yapı oluşturulmayacak.');
   }
  }
- window.addEventListener('online',()=>{if(S?.cfg?.cloudSetupPending&&!running&&!document.querySelector('.ap33-setup-backdrop'))startAccountSetup();});
+ window.addEventListener('online',async()=>{await apSyncTrustedServerDate();const st=apDeviceDateStatus(true);if(st.blocked)apShowDateGuardWarning(st);if(S?.cfg?.cloudSetupPending&&!running&&!document.querySelector('.ap33-setup-backdrop'))startAccountSetup();});
  window.__APPartmanCloudAuthReady=startAccountSetup;window.__APPartmanAccountSetup={start:startAccountSetup,isComplete:()=>!!S?.cfg?.cloudSetupCompleted};
 })();
 </script>
