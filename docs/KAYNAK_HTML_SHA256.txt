@@ -1,5 +1,1 @@
-Source: APPartman-2.4.4-TEST.html
-Copied to: app/src/main/assets/index.html
-SHA-256: edf89793dc1ffae5d47da7923709ca145b7fe75ab206ae39cea8ea9eb4e416c9
-Bytes: 1166129
-Byte-for-byte copy; not edited.
+bb68b047d535544f21cc7ae1f4a6c54b8d30a85e8f5536a7fe0a88335eea34ed  /mnt/data/appartman_330_review/v4_work/appartman-android-v3-3.3.0-supabase-test/app/src/main/assets/index.html
