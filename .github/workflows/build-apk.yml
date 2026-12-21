@@ -2,7 +2,7 @@ name: APPartman Android TEST APK
 
 on:
   push:
-    branches: [ "main", "3.2.3-test" ]
+    branches: [ "main", "3.2.3-test", "3.3.0-supabase-test" ]
   workflow_dispatch:
 
 permissions:
@@ -51,13 +51,19 @@ jobs:
           console.log('Validated', checked, 'inline JavaScript blocks.');
           NODE
 
+      - name: Run workspace isolation regression test
+        run: node docs/test-workspace-isolation.js
+
+      - name: Run APPartman static integration audit
+        run: node docs/test-ap33-static-audit.js
+
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
 
       - name: Upload TEST APK
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.2.3-TEST
+          name: APPartman-3.3.0-TEST
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
           retention-days: 14
