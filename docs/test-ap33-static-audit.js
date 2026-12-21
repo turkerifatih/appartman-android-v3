@@ -1,0 +1,65 @@
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+const root = path.resolve(__dirname, '..');
+const htmlPath = path.join(root, 'app/src/main/assets/index.html');
+const html = fs.readFileSync(htmlPath, 'utf8');
+const main = fs.readFileSync(path.join(root, 'app/src/main/java/com/appartman/app/MainActivity.kt'), 'utf8');
+const bridge = fs.readFileSync(path.join(root, 'app/src/main/java/com/appartman/app/AppBridge.kt'), 'utf8');
+const session = fs.readFileSync(path.join(root, 'app/src/main/java/com/appartman/app/SessionVerifier.kt'), 'utf8');
+const workspace = fs.readFileSync(path.join(root, 'app/src/main/java/com/appartman/app/WorkspaceManager.kt'), 'utf8');
+const backup = fs.readFileSync(path.join(root, 'app/src/main/java/com/appartman/app/BackupManager.kt'), 'utf8');
+const manifest = fs.readFileSync(path.join(root, 'app/src/main/AndroidManifest.xml'), 'utf8');
+const paths = fs.readFileSync(path.join(root, 'app/src/main/res/xml/file_paths.xml'), 'utf8');
+const checks = [];
+function check(name, condition, detail='') {
+  checks.push({name, pass: !!condition, detail});
+  if (!condition) console.error('FAIL:', name, detail);
+}
+
+// Embedded scripts must parse as JavaScript.
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
+let parsed = 0;
+for (let i=0; i<scripts.length; i++) {
+  const attrs=scripts[i][1]||'', code=scripts[i][2]||'';
+  if (/type\s*=\s*["'](?:application\/json|application\/ld\+json|text\/template)/i.test(attrs) || !code.trim()) continue;
+  try { new vm.Script(code, {filename:`index.html:inline-${i+1}`}); parsed++; }
+  catch(e) { check(`Inline JS block ${i+1}`, false, e.message); }
+}
+check('Inline JavaScript parse', parsed===12, `parsed=${parsed}, total=${scripts.length}`);
+
+// Native bridge methods used by the facade must exist in AppBridge.
+const facade = main.match(/window\.AppartmanBackup=\{([\s\S]*?)\n\s*\};/);
+const calls = [...main.matchAll(/call\('([A-Za-z0-9_]+)'/g)].map(m=>m[1]);
+const nativeMethods = new Set([...bridge.matchAll(/@JavascriptInterface\s+fun\s+([A-Za-z0-9_]+)/g)].map(m=>m[1]));
+const missing = [...new Set(calls)].filter(m=>!nativeMethods.has(m));
+check('Native bridge method parity', missing.length===0, missing.join(', '));
+check('Bridge facade present', !!facade);
+
+// Auth identity and membership are verified from the access token, not a JS UUID.
+check('Supabase Auth user endpoint', session.includes('/auth/v1/user'));
+check('Membership RLS query', session.includes('/rest/v1/building_members?select=building_id,role'));
+check('No nonexistent membership status filter', !/building_members[^\n]*status=eq\./.test(session));
+check('Active building check', session.includes('/rest/v1/buildings?select=id,status&id=eq.') && session.includes('status=eq.active'));
+check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId)') > session.indexOf('if (!activeBuilding)'));
+
+// Native storage paths and cryptographic boundaries.
+check('Account storage includes user and building namespaces', workspace.includes('users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}'));
+check('Guest storage is separate', workspace.includes('guest/${digest(identity.installationId)}'));
+check('Keystore AES-GCM', workspace.includes('AndroidKeyStore') && workspace.includes('AES/GCM/NoPadding'));
+check('Backup owner validation', backup.includes('backupUser.equals(identity.userId') && backup.includes('backupBuilding.equals(identity.buildingId'));
+check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*filesDir.*legacy/i.test(workspace));
+check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
+check('Scoped cache provider path', paths.includes('shared_v1/'));
+
+// Direct localStorage calls outside the workspace adapter must be session/identity metadata only.
+const lines = html.split(/\r?\n/);
+const direct = [];
+for (let i=0;i<lines.length;i++) if (/localStorage\.(getItem|setItem|removeItem)\(/.test(lines[i])) direct.push({line:i+1,text:lines[i].trim()});
+const unexpected = direct.filter(x => !/SESSION|SESSION_KEY|markerKey\(|const has=|key\(|from\)|to\)|old\)|SESSION\)|apW(Get|Set|Remove)=/.test(x.text));
+check('Direct localStorage usage bounded to session/workspace adapter', unexpected.length===0, unexpected.map(x=>`${x.line}:${x.text}`).join('\n'));
+
+const failed=checks.filter(x=>!x.pass);
+console.log(`APPartman 3.3.0 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
+for(const c of checks) console.log(`${c.pass?'PASS':'FAIL'} ${c.name}${c.detail?` — ${c.detail}`:''}`);
+if(failed.length) process.exit(1);

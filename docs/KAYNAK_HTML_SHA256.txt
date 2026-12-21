@@ -1,5 +1,1 @@
-Source: APPartman-3.2.3-KARARLILIK-TEST.html
-Copied to: app/src/main/assets/index.html
-Git blob SHA: 8273a1390cef2b1b3a710f6fe6827dca37f9832c
-UTF-8 bytes: 1845100
-Both HTML files are byte-for-byte identical. Application code changes: 3.2.3 stability fixes (late-fee reconciliation, movement ledger, unit debt total).
+bb68b047d535544f21cc7ae1f4a6c54b8d30a85e8f5536a7fe0a88335eea34ed  /mnt/data/appartman_330_review/v4_work/appartman-android-v3-3.3.0-supabase-test/app/src/main/assets/index.html
