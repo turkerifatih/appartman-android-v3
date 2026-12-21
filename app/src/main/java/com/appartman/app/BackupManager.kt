@@ -56,6 +56,17 @@ class BackupManager(
         return localRoot
     }
 
+    /** Copy the guest SAF tree to the verified account's YAPI folder without deleting the source. */
+    fun copyGuestPublicWorkspace(installationId: String, localBuildingNo: String) {
+        val identity = workspace().identity as? WorkspaceManager.WorkspaceIdentity.Account
+            ?: error("Hesap çalışma alanı etkin değil.")
+        check(identity.localBuildingNo == localBuildingNo) { "Yerel Yapı No eşleşmiyor." }
+        val guestParent = ensureDirectory(ensureDirectory(root(), "Misafir"), digest(installationId))
+        val source = guestParent.findFile(localBuildingNo)?.takeIf { it.isDirectory } ?: return
+        val target = scopedRoot()
+        if (source.uri != target.uri) copyDirectoryContents(source, target)
+    }
+
     /** Idempotent, non-destructive migration: source folders remain as recovery copies. */
     private fun copyDirectoryContents(source: DocumentFile, target: DocumentFile, skipName: String? = null) {
         source.listFiles().forEach { item ->
