@@ -9,34 +9,169 @@ import android.util.Base64
 import android.webkit.JavascriptInterface
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.concurrent.Executors
 
-class AppBridge(private val activity: Activity, private val storage: BackupManager, private val requestFolder: (String) -> Unit, private val exit: () -> Unit) {
+/** JavaScript bridge. All storage calls are scoped by the native active workspace. */
+class AppBridge(
+    private val activity: Activity,
+    private val storage: BackupManager,
+    private val workspaceManager: WorkspaceManager,
+    private val sessionVerifier: SessionVerifier,
+    private val installationId: String,
+    private val requestFolder: (String) -> Unit,
+    private val exit: () -> Unit
+) {
+    private val io = Executors.newSingleThreadExecutor()
+
     private fun resolve(id: String, value: Any? = null, error: String? = null) {
-        val valueJs = when (value) { null -> "null"; is String -> JSONObject.quote(value); is Boolean, is Number -> value.toString(); else -> value.toString() }
+        val valueJs = when (value) {
+            null -> "null"
+            is String -> JSONObject.quote(value)
+            is Boolean, is Number -> value.toString()
+            is Map<*, *> -> JSONObject(value).toString()
+            is List<*> -> JSONArray(value).toString()
+            is JSONObject, is JSONArray -> value.toString()
+            else -> JSONObject.quote(value.toString())
+        }
         val errorJs = error?.let(JSONObject::quote) ?: "null"
         activity.runOnUiThread { (activity as? MainActivity)?.windowResolve(JSONObject.quote(id), valueJs, errorJs) }
     }
+
+    private fun run(id: String, action: () -> Any?) {
+        try { resolve(id, action()) }
+        catch (e: Exception) { resolve(id, error = e.message ?: "Android dosya işlemi başarısız.") }
+    }
+
+    /** The token is verified natively; no user UUID from JavaScript is accepted. */
+    @JavascriptInterface
+    fun verifyAccountWorkspace(id: String, accessToken: String, userId: String, buildingId: String) {
+        io.execute {
+            clearShareCacheBestEffort()
+            // A failed switch must never leave the previous user's workspace writable.
+            workspaceManager.lockWorkspace()
+            when (val result = sessionVerifier.verifyAndActivate(accessToken, buildingId)) {
+                is SessionVerifier.Result.Activated -> {
+                    // The authenticated identity comes from Supabase Auth, not JavaScript.
+                    // Reject a mismatched JS candidate so HTML storage cannot select another namespace.
+                    if (!result.userId.equals(userId, ignoreCase = true) ||
+                        !result.buildingId.equals(buildingId, ignoreCase = true)) {
+                        workspaceManager.lockWorkspace()
+                        resolve(id, JSONObject()
+                            .put("status", "rejected")
+                            .put("reason", "IDENTITY_MISMATCH"))
+                    } else {
+                        resolve(id, JSONObject()
+                            .put("status", "activated")
+                            .put("userId", result.userId)
+                            .put("buildingId", result.buildingId)
+                            .put("role", result.role))
+                    }
+                }
+                is SessionVerifier.Result.Rejected -> resolve(id, JSONObject()
+                    .put("status", "rejected")
+                    .put("reason", result.reason.name)
+                    .put("httpStatus", result.httpStatus ?: JSONObject.NULL))
+                is SessionVerifier.Result.TemporaryFailure -> when (val cached = sessionVerifier.restorePreviouslyVerifiedOffline(userId, buildingId, accessToken)) {
+                    is SessionVerifier.Result.Activated -> resolve(id, JSONObject()
+                        .put("status", "offline_restored")
+                        .put("userId", cached.userId)
+                        .put("buildingId", cached.buildingId)
+                        .put("role", cached.role)
+                        .put("reason", result.reason))
+                    else -> resolve(id, JSONObject()
+                        .put("status", "temporary_failure")
+                        .put("reason", result.reason)
+                        .put("httpStatus", result.httpStatus ?: JSONObject.NULL))
+                }
+            }
+        }
+    }
+
+    /** Explicit offline/guest transition. The guest namespace is stable per installation. */
+    @JavascriptInterface fun activateGuestWorkspace(id: String) = run(id) {
+        clearShareCacheBestEffort()
+        workspaceManager.activateGuest(installationId)
+        JSONObject().put("status", "guest")
+    }
+
+    /** Locking never deletes the previous account's files or Keystore key. */
+    @JavascriptInterface fun lockWorkspace(id: String) = run(id) {
+        clearShareCacheBestEffort()
+        workspaceManager.lockWorkspace()
+        true
+    }
+
+    /** A stale share-cache cleanup failure must never block an account/guest switch. */
+    private fun clearShareCacheBestEffort() {
+        if (!workspaceManager.hasActiveWorkspace()) return
+        try { storage.clearActiveShareCache() }
+        catch (e: Exception) { android.util.Log.w("APPartmanStorage", "Paylaşım önbelleği temizlenemedi", e) }
+    }
+
+    @JavascriptInterface fun isActiveWorkspace(userId: String, buildingId: String): Boolean =
+        workspaceManager.isActiveWorkspace(userId, buildingId)
+
     @JavascriptInterface fun hasBackupFolderAccess(): Boolean = storage.hasTreeUri()
     @JavascriptInterface fun chooseBackupFolder(id: String) { activity.runOnUiThread { requestFolder(id) } }
     @JavascriptInterface fun saveBackup(id: String, json: String, name: String) = run(id) { storage.savePrivateBackup(json, name); JSONObject().put("privateSaved", true) }
-    @JavascriptInterface fun publishBackup(id: String, json: String, name: String) = run(id) { storage.writePublicFile("Yedekler", name, "application/json", json.toByteArray()); JSONObject().put("displayPath", "Telefon/APPartman/Yedekler") }
+    @JavascriptInterface fun publishBackup(id: String, json: String, name: String) = run(id) { storage.writePublicFile("Yedekler", name, "application/json", json.toByteArray()); JSONObject().put("displayPath", "Telefon/APPartman/Hesaplar veya Misafir/Yedekler") }
     @JavascriptInterface fun listBackups(id: String) = run(id) { JSONArray(storage.listPublicFiles("Yedekler", ".json")) }
     @JavascriptInterface fun readBackup(id: String, name: String) = run(id) { storage.readPublicFile("Yedekler", name) ?: storage.readPrivateBackup(name) ?: error("Yedek bulunamadı.") }
+    @JavascriptInterface fun validateBackupWorkspace(id: String, json: String) = run(id) {
+        storage.validateBackupWorkspace(json)
+        JSONObject().put("valid", true)
+    }
+
+    @JavascriptInterface fun savePrivateDocument(id: String, documentId: String, dataUrl: String, folderName: String, fileName: String) = run(id) {
+        val contentType = mime(dataUrl)
+        val bytes = decode(dataUrl)
+        // Keep the encrypted private copy if publishing to shared storage fails.
+        val meta = storage.savePrivateDocument(documentId, contentType, bytes)
+        storage.writePublicFile(folderName, fileName, contentType, bytes)
+        meta
+    }
+    @JavascriptInterface fun readPrivateDocument(id: String, documentId: String, contentType: String) = run(id) { storage.readPrivateDocument(documentId, contentType) }
+    @JavascriptInterface fun deletePrivateDocument(id: String, documentId: String) = run(id) { storage.deletePrivateDocument(documentId) }
+    @JavascriptInterface fun ensureAppFolders(id: String) = run(id) { storage.ensureAppFolders(); true }
+    @JavascriptInterface fun clearAppDataFiles(id: String) = run(id) { error("Çalışma alanı verileri bu ekrandan topluca silinemez. Kayıtlarınız koruma altında.") }
     @JavascriptInterface fun saveReceipt(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Makbuzlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
     @JavascriptInterface fun saveDocument(id: String, dataUrl: String, name: String) = run(id) {
-        val folder = if (name.startsWith("APT-GDR-", ignoreCase = true)) "Belgeler" else "Döküm"
-        storage.writePublicFile(folder, name, mime(dataUrl), decode(dataUrl))
-        "OK"
+        val folder = if (name.startsWith("APT-GDR-", ignoreCase = true)) "Belgeler" else "Dökümler"
+        storage.writePublicFile(folder, name, mime(dataUrl), decode(dataUrl)); "OK"
     }
     @JavascriptInterface fun saveDecisionDocument(id: String, dataUrl: String, name: String) = run(id) { storage.writePublicFile("Kararlar", name, mime(dataUrl), decode(dataUrl)); "OK" }
-    @JavascriptInterface fun openSavedDocument(id: String, folderName: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.findPublicFile(folderName,name) ?: error("$folderName klasöründe $name bulunamadı."); activity.runOnUiThread { storage.openFile(uri,contentType,title) }; true }
-    @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), mime(dataUrl)); activity.runOnUiThread { storage.shareFile(uri, title) }; true }
-    @JavascriptInterface fun openDocumentAndView(id: String, dataUrl: String, name: String, title: String, contentType: String) = run(id) { val uri=storage.writeShareCache(name, decode(dataUrl), contentType); activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true }
-    @JavascriptInterface fun copyText(id: String, text: String) = run(id) { val cm=activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true }
-    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String, folderName: String) { (activity as? MainActivity)?.createPdfFromSvg(id, svg, name, title, folderName.ifBlank { "Döküm" }) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
-    @JavascriptInterface fun saveImagePdfAndOpen(id: String, dataUrl: String, name: String, title: String, folderName: String) { (activity as? MainActivity)?.createPdfFromImage(id, dataUrl, name, title, folderName.ifBlank { "Makbuzlar" }) ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.") }
+    @JavascriptInterface fun openSavedDocument(id: String, folderName: String, name: String, title: String, contentType: String) = run(id) {
+        val uri = storage.findPublicFile(folderName, name) ?: error("$folderName klasöründe $name bulunamadı.")
+        activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true
+    }
+    @JavascriptInterface fun shareDataUrl(id: String, dataUrl: String, name: String, title: String) = run(id) {
+        val uri = storage.writeShareCache(name, decode(dataUrl), mime(dataUrl))
+        activity.runOnUiThread { storage.shareFile(uri, title) }; true
+    }
+    @JavascriptInterface fun openDocumentAndView(id: String, dataUrl: String, name: String, title: String, contentType: String) = run(id) {
+        val uri = storage.writeShareCache(name, decode(dataUrl), contentType)
+        activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true
+    }
+    @JavascriptInterface fun copyText(id: String, text: String) = run(id) {
+        val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true
+    }
+    @JavascriptInterface fun saveSvgPdfAndOpen(id: String, svg: String, name: String, title: String, folderName: String) {
+        (activity as? MainActivity)?.createPdfFromSvg(id, svg, name, title, folderName.ifBlank { "Dökümler" })
+            ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.")
+    }
+    @JavascriptInterface fun saveImagePdfAndOpen(id: String, dataUrl: String, name: String, title: String, folderName: String) {
+        (activity as? MainActivity)?.createPdfFromImage(id, dataUrl, name, title, folderName.ifBlank { "Makbuzlar" })
+            ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.")
+    }
     @JavascriptInterface fun exitApp() { activity.runOnUiThread { exit() } }
-    private fun run(id: String, action: () -> Any?) { try { resolve(id, action()) } catch (e: Exception) { resolve(id, error = e.message ?: "Android dosya işlemi başarısız.") } }
-    private fun decode(data: String): ByteArray { val comma=data.indexOf(','); require(data.startsWith("data:") && comma>0) { "Geçersiz dosya verisi." }; return Base64.decode(data.substring(comma+1), Base64.DEFAULT) }
+
+    fun close() { io.shutdownNow() }
+
+    private fun decode(data: String): ByteArray {
+        val comma = data.indexOf(',')
+        require(data.startsWith("data:") && comma > 0) { "Geçersiz dosya verisi." }
+        return Base64.decode(data.substring(comma + 1), Base64.DEFAULT)
+    }
     private fun mime(data: String): String = data.substringAfter("data:", "application/octet-stream").substringBefore(';')
 }

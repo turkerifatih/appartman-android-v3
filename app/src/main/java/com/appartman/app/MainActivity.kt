@@ -24,6 +24,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var rootLayout: FrameLayout
     private lateinit var backupManager: BackupManager
+    private lateinit var workspaceManager: WorkspaceManager
+    private lateinit var sessionVerifier: SessionVerifier
+    private lateinit var appBridge: AppBridge
+    private lateinit var installationId: String
     private var pendingFolderCallback: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
@@ -48,7 +52,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        backupManager = BackupManager(this)
+        // 3.3.0: Uygulama açılışında hiçbir eski/ortak çalışma alanı otomatik etkinleştirilmez.
+        val installationPrefs = getSharedPreferences("appartman_installation_v1", MODE_PRIVATE)
+        installationId = installationPrefs.getString("installation_id", null)
+            ?: java.util.UUID.randomUUID().toString().also {
+                installationPrefs.edit().putString("installation_id", it).apply()
+            }
+        workspaceManager = WorkspaceManager(this)
+        workspaceManager.lockWorkspace()
+        sessionVerifier = SessionVerifier(this, workspaceManager)
+        backupManager = BackupManager(this, workspaceManager)
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -101,8 +114,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        val bridge = AppBridge(this, backupManager, { id -> pendingFolderCallback = id; folderPicker.launch(null) }, { finish() })
-        webView.addJavascriptInterface(bridge, "AppartmanBridge")
+        appBridge = AppBridge(
+            this, backupManager, workspaceManager, sessionVerifier, installationId,
+            { id -> pendingFolderCallback = id; folderPicker.launch(null) }, { finish() }
+        )
+        webView.addJavascriptInterface(appBridge, "AppartmanBridge")
         rootLayout = FrameLayout(this).apply {
             clipChildren = false
             clipToPadding = false
@@ -134,8 +150,17 @@ class MainActivity : ComponentActivity() {
               window.__APPartmanNativeResolve=(id,value,error)=>{const p=pending[id];if(!p)return;delete pending[id];error?p.reject(new Error(error)):p.resolve(value)};
               window.AppartmanBackup={
                 isAndroid:true,
+                verifyAccountWorkspace:(token,userId,buildingId)=>call('verifyAccountWorkspace',token,userId,buildingId),
+                activateGuestWorkspace:()=>call('activateGuestWorkspace'),
+                lockWorkspace:()=>call('lockWorkspace'),
+                validateBackupWorkspace:json=>call('validateBackupWorkspace',json),
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
+
+                savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
+                ensureAppFolders:()=>call('ensureAppFolders'),
+                clearAppDataFiles:()=>call('clearAppDataFiles'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),
@@ -147,7 +172,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
               };
               const pdfExport=(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f);
@@ -180,8 +205,17 @@ class MainActivity : ComponentActivity() {
               };
               window.AppartmanBackup={
                 isAndroid:true,
+                verifyAccountWorkspace:(token,userId,buildingId)=>call('verifyAccountWorkspace',token,userId,buildingId),
+                activateGuestWorkspace:()=>call('activateGuestWorkspace'),
+                lockWorkspace:()=>call('lockWorkspace'),
+                validateBackupWorkspace:json=>call('validateBackupWorkspace',json),
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
+
+                savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
+                ensureAppFolders:()=>call('ensureAppFolders'),
+                clearAppDataFiles:()=>call('clearAppDataFiles'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
                 publishBackup:(j,n)=>call('publishBackup',j,n),
                 listBackups:()=>call('listBackups'),
@@ -193,7 +227,7 @@ class MainActivity : ComponentActivity() {
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
                 copyText:t=>call('copyText',t),
-                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Döküm'),
+                saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)
               };
               const pdfExport=(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f);
@@ -205,7 +239,7 @@ class MainActivity : ComponentActivity() {
         webView.evaluateJavascript(script, null)
     }
 
-    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Döküm") {
+    internal fun createPdfFromSvg(id: String, svg: String, fileName: String, title: String, folderName: String = "Dökümler") {
         runOnUiThread {
             val renderer = WebView(this)
             val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -388,6 +422,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::appBridge.isInitialized) appBridge.close()
         if (::webView.isInitialized) { webView.removeJavascriptInterface("AppartmanBridge"); webView.destroy() }
         super.onDestroy()
     }
