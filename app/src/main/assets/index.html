@@ -7498,7 +7498,7 @@ function openMyBuildings(){
 (()=> {
 'use strict';
 const SUPABASE_URL='https://odsqjtjqodkwfvnwehus.supabase.co',SUPABASE_KEY='sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi',SESSION_KEY='appartman_supabase_session_v1';
-const VERIFY_URL='https://turkerifatih.github.io/appartman-android-v3/auth/confirm.html';
+const VERIFY_URL='https://odsqjtjqodkwfvnwehus.supabase.co/functions/v1/auth-callback';
 const headers=token=>({'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+(token||SUPABASE_KEY)});
 const readSession=()=>{try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'null')}catch(_){return null}};
 const writeSession=x=>localStorage.setItem(SESSION_KEY,JSON.stringify(x));
