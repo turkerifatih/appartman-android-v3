@@ -132,6 +132,7 @@ class SessionVerifier(
                 .putString(KEY_USER_ID, userId)
                 .putString(KEY_BUILDING_ID, buildingId)
                 .putString(KEY_ROLE, role)
+                .putLong(KEY_VERIFIED_AT, System.currentTimeMillis())
                 .putString(KEY_ACCESS_TOKEN_SHA256, sha256(accessToken))
                 .apply()
             Result.Activated(userId, buildingId, role)
@@ -152,11 +153,13 @@ class SessionVerifier(
         val building = normalizeUuid(selectedBuildingId) ?: return Result.Rejected(Rejection.INVALID_BUILDING_ID)
         val savedUser = verifiedPrefs.getString(KEY_USER_ID, null)
         val savedBuilding = verifiedPrefs.getString(KEY_BUILDING_ID, null)
-        val savedTokenHash = verifiedPrefs.getString(KEY_ACCESS_TOKEN_SHA256, null)
-        // Do not let a caller activate an old account workspace using only public UUIDs.
-        // The exact access token previously verified online must still be present locally.
-        if (user != savedUser || building != savedBuilding || savedTokenHash == null ||
-            !constantTimeEquals(savedTokenHash, sha256(accessToken))) {
+        val verifiedAt = verifiedPrefs.getLong(KEY_VERIFIED_AT, 0L)
+        val ageMs = System.currentTimeMillis() - verifiedAt
+        // Offline restore is installation-local, account/building-bound and time-limited.
+        // Access tokens rotate; requiring the same token would incorrectly lock out a valid
+        // previously verified workspace after a normal Supabase refresh.
+        if (user != savedUser || building != savedBuilding || verifiedAt <= 0L ||
+            ageMs < 0L || ageMs > OFFLINE_VERIFICATION_TTL_MS) {
             return Result.Rejected(Rejection.NOT_A_MEMBER)
         }
         val role = verifiedPrefs.getString(KEY_ROLE, null)?.takeIf { it.isNotBlank() }
@@ -228,7 +231,9 @@ class SessionVerifier(
         private const val KEY_USER_ID = "last_verified_user_id"
         private const val KEY_BUILDING_ID = "last_verified_building_id"
         private const val KEY_ROLE = "last_verified_role"
-        private const val KEY_ACCESS_TOKEN_SHA256 = "verified_access_token_sha256"
+        private const val KEY_ACCESS_TOKEN_SHA256 = "verified_access_token_sha256" // retained for backwards-compatible preference migration
+        private const val KEY_VERIFIED_AT = "last_verified_at_epoch_ms"
+        private const val OFFLINE_VERIFICATION_TTL_MS = 30L * 24L * 60L * 60L * 1000L
         private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89aAbB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
     }
 }
