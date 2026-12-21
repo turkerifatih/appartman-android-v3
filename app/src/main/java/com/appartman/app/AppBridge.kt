@@ -132,6 +132,11 @@ class AppBridge(
         storage.writePublicFile(folderName, fileName, contentType, bytes)
         meta
     }
+    @JavascriptInterface fun saveSyncedDocument(id: String, documentId: String, dataUrl: String) = run(id) {
+        val contentType = mime(dataUrl)
+        val bytes = decode(dataUrl)
+        storage.savePrivateDocument(documentId, contentType, bytes)
+    }
     @JavascriptInterface fun readPrivateDocument(id: String, documentId: String, contentType: String) = run(id) { storage.readPrivateDocument(documentId, contentType) }
     @JavascriptInterface fun deletePrivateDocument(id: String, documentId: String) = run(id) { storage.deletePrivateDocument(documentId) }
     @JavascriptInterface fun ensureAppFolders(id: String) = run(id) { storage.ensureAppFolders(); true }
