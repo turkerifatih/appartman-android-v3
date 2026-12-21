@@ -159,6 +159,7 @@ class MainActivity : ComponentActivity() {
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
 
                 savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                saveSyncedDocument:(docId,data)=>call('saveSyncedDocument',docId,data),
                 readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
                 ensureAppFolders:()=>call('ensureAppFolders'),
                 clearAppDataFiles:()=>call('clearAppDataFiles'),
@@ -215,6 +216,7 @@ class MainActivity : ComponentActivity() {
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
 
                 savePrivateDocument:(docId,data,folder,name)=>call('savePrivateDocument',docId,data,folder,name),
+                saveSyncedDocument:(docId,data)=>call('saveSyncedDocument',docId,data),
                 readPrivateDocument:(docId,mime)=>call('readPrivateDocument',docId,mime),
                 ensureAppFolders:()=>call('ensureAppFolders'),
                 clearAppDataFiles:()=>call('clearAppDataFiles'),
