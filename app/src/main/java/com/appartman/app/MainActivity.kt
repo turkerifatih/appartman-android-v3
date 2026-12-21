@@ -206,8 +206,9 @@ class MainActivity : ComponentActivity() {
               };
               window.AppartmanBackup={
                 isAndroid:true,
-                verifyAccountWorkspace:(token,userId,buildingId)=>call('verifyAccountWorkspace',token,userId,buildingId),
-                activateGuestWorkspace:()=>call('activateGuestWorkspace'),
+                getInstallationId:()=>b.getInstallationId(),
+                verifyAccountWorkspace:(token,userId,buildingId,localBuildingNo)=>call('verifyAccountWorkspace',token,userId,buildingId,localBuildingNo),
+                activateGuestWorkspace:(localBuildingNo)=>call('activateGuestWorkspace',localBuildingNo),
                 lockWorkspace:()=>call('lockWorkspace'),
                 validateBackupWorkspace:json=>call('validateBackupWorkspace',json),
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
