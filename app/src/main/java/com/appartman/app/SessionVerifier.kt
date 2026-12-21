@@ -48,12 +48,13 @@ class SessionVerifier(
      * A failed attempt locks the currently selected workspace to prevent account leakage;
      * it never deletes local data or revokes the stored Supabase session.
      */
-    fun verifyAndActivate(accessToken: String, selectedBuildingId: String): Result {
+    fun verifyAndActivate(accessToken: String, selectedBuildingId: String, localBuildingNo: String): Result {
         workspaceManager.lockWorkspace()
 
         if (accessToken.isBlank()) return Result.Rejected(Rejection.EMPTY_TOKEN)
         val buildingId = normalizeUuid(selectedBuildingId)
             ?: return Result.Rejected(Rejection.INVALID_BUILDING_ID)
+        if (!localBuildingNo.matches(Regex("^YAPI-[0-9]{4,8}$"))) return Result.Rejected(Rejection.INVALID_BUILDING_ID)
 
         return try {
             val userResponse = request(
@@ -127,10 +128,11 @@ class SessionVerifier(
 
             // No user/building identity from JavaScript is used here; both came from
             // Auth's verified response and the RLS-protected membership query.
-            workspaceManager.activateVerifiedAccount(userId, buildingId)
+            workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo)
             verifiedPrefs.edit()
                 .putString(KEY_USER_ID, userId)
                 .putString(KEY_BUILDING_ID, buildingId)
+                .putString(KEY_LOCAL_BUILDING_NO, localBuildingNo)
                 .putString(KEY_ROLE, role)
                 .putLong(KEY_VERIFIED_AT, System.currentTimeMillis())
                 .putString(KEY_ACCESS_TOKEN_SHA256, sha256(accessToken))
@@ -146,25 +148,27 @@ class SessionVerifier(
      * Offline fallback is limited to the exact account/building pair previously verified
      * online by this native verifier on this installation. It cannot activate a new identity.
      */
-    fun restorePreviouslyVerifiedOffline(userId: String, selectedBuildingId: String, accessToken: String): Result {
+    fun restorePreviouslyVerifiedOffline(userId: String, selectedBuildingId: String, localBuildingNo: String, accessToken: String): Result {
         workspaceManager.lockWorkspace()
         if (accessToken.isBlank()) return Result.Rejected(Rejection.EMPTY_TOKEN)
         val user = normalizeUuid(userId) ?: return Result.Rejected(Rejection.INVALID_USER_RESPONSE)
         val building = normalizeUuid(selectedBuildingId) ?: return Result.Rejected(Rejection.INVALID_BUILDING_ID)
+        if (!localBuildingNo.matches(Regex("^YAPI-[0-9]{4,8}$"))) return Result.Rejected(Rejection.INVALID_BUILDING_ID)
         val savedUser = verifiedPrefs.getString(KEY_USER_ID, null)
         val savedBuilding = verifiedPrefs.getString(KEY_BUILDING_ID, null)
+        val savedLocalBuildingNo = verifiedPrefs.getString(KEY_LOCAL_BUILDING_NO, null)
         val verifiedAt = verifiedPrefs.getLong(KEY_VERIFIED_AT, 0L)
         val ageMs = System.currentTimeMillis() - verifiedAt
         // Offline restore is installation-local, account/building-bound and time-limited.
         // Access tokens rotate; requiring the same token would incorrectly lock out a valid
         // previously verified workspace after a normal Supabase refresh.
-        if (user != savedUser || building != savedBuilding || verifiedAt <= 0L ||
+        if (user != savedUser || building != savedBuilding || savedLocalBuildingNo != localBuildingNo || verifiedAt <= 0L ||
             ageMs < 0L || ageMs > OFFLINE_VERIFICATION_TTL_MS) {
             return Result.Rejected(Rejection.NOT_A_MEMBER)
         }
         val role = verifiedPrefs.getString(KEY_ROLE, null)?.takeIf { it.isNotBlank() }
             ?: return Result.Rejected(Rejection.NOT_A_MEMBER)
-        workspaceManager.activateVerifiedAccount(user, building)
+        workspaceManager.activateVerifiedAccount(user, building, localBuildingNo)
         return Result.Activated(user, building, role)
     }
 
@@ -230,6 +234,7 @@ class SessionVerifier(
         private const val MAX_RESPONSE_CHARS = 256 * 1024
         private const val KEY_USER_ID = "last_verified_user_id"
         private const val KEY_BUILDING_ID = "last_verified_building_id"
+        private const val KEY_LOCAL_BUILDING_NO = "last_verified_local_building_no"
         private const val KEY_ROLE = "last_verified_role"
         private const val KEY_ACCESS_TOKEN_SHA256 = "verified_access_token_sha256" // retained for backwards-compatible preference migration
         private const val KEY_VERIFIED_AT = "last_verified_at_epoch_ms"
