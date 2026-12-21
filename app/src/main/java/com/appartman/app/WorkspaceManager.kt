@@ -26,8 +26,8 @@ class WorkspaceManager(context: Context) {
     @Volatile private var active: WorkspaceIdentity? = null
 
     sealed class WorkspaceIdentity {
-        data class Guest(val installationId: String) : WorkspaceIdentity()
-        data class Account(val userId: String, val buildingId: String) : WorkspaceIdentity()
+        data class Guest(val installationId: String, val localBuildingNo: String) : WorkspaceIdentity()
+        data class Account(val userId: String, val buildingId: String, val localBuildingNo: String) : WorkspaceIdentity()
     }
 
     data class Workspace internal constructor(
@@ -38,22 +38,25 @@ class WorkspaceManager(context: Context) {
         val receipts: File,
         val decisions: File,
         val backups: File,
-        val logs: File
+        val logs: File,
+        val localBuildingNo: String
     )
 
     /** Guest data is isolated per installation and never aliases an account workspace. */
     @Synchronized
-    fun activateGuest(installationId: String): Workspace {
+    fun activateGuest(installationId: String, localBuildingNo: String = "YAPI-0001"): Workspace {
         require(installationId.matches(Regex("[A-Za-z0-9_-]{8,100}"))) { "Geçersiz misafir alanı kimliği." }
-        return activate(WorkspaceIdentity.Guest(installationId))
+        requireLocalBuildingNo(localBuildingNo)
+        return activate(WorkspaceIdentity.Guest(installationId, localBuildingNo))
     }
 
     /** Call only from native code after remote token + membership verification succeeds. */
     @Synchronized
-    internal fun activateVerifiedAccount(userId: String, buildingId: String): Workspace {
+    internal fun activateVerifiedAccount(userId: String, buildingId: String, localBuildingNo: String): Workspace {
         requireUuid(userId, "Kullanıcı")
         requireUuid(buildingId, "Bina")
-        return activate(WorkspaceIdentity.Account(userId.lowercase(), buildingId.lowercase()))
+        requireLocalBuildingNo(localBuildingNo)
+        return activate(WorkspaceIdentity.Account(userId.lowercase(), buildingId.lowercase(), localBuildingNo))
     }
 
     @Synchronized
@@ -71,16 +74,17 @@ class WorkspaceManager(context: Context) {
     /** Synchronous startup gate: WebView may read account data only when the native
      * workspace already matches the cached account/building identity. */
     @Synchronized
-    fun isActiveWorkspace(userId: String, buildingId: String): Boolean {
+    fun isActiveWorkspace(userId: String, buildingId: String, localBuildingNo: String? = null): Boolean {
         val current = active ?: return false
         val user = userId.trim()
         val building = buildingId.trim()
         return if (user.isBlank()) {
-            current is WorkspaceIdentity.Guest
+            current is WorkspaceIdentity.Guest && (localBuildingNo.isNullOrBlank() || current.localBuildingNo == localBuildingNo)
         } else {
             current is WorkspaceIdentity.Account &&
                 current.userId.equals(user, ignoreCase = true) &&
-                current.buildingId.equals(building, ignoreCase = true)
+                current.buildingId.equals(building, ignoreCase = true) &&
+                (localBuildingNo.isNullOrBlank() || current.localBuildingNo == localBuildingNo)
         }
     }
 
@@ -140,6 +144,10 @@ class WorkspaceManager(context: Context) {
     private fun identityKey(identity: WorkspaceIdentity): String = when (identity) {
         is WorkspaceIdentity.Guest -> "guest:${identity.installationId}"
         is WorkspaceIdentity.Account -> "account:${identity.userId}:${identity.buildingId}"
+    }
+
+    private fun requireLocalBuildingNo(value: String) {
+        require(value.matches(Regex("^YAPI-[0-9]{4,8}$"))) { "Yerel Yapı No geçersiz." }
     }
 
     private fun requireUuid(value: String, label: String) {
