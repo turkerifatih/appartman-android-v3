@@ -1599,6 +1599,8 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  let userId=uid,buildingId=uid?(localStorage.getItem(markerKey(uid))||'setup'):'guest';
  let localBuildingNo=getLocalNo(userId,buildingId);
  let workspace=userId?'user:'+userId+':building:'+buildingId:'device:guest';
+ // Offline-first handoff: preserve the guest snapshot in the account's setup namespace before app state loads.
+ if(userId&&buildingId==='setup'){const guestWs='device:guest';KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
  // A cached Supabase session is only a candidate identity. The native verifier must
  // already have activated this exact account/building before app data can be read.
  let verified=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function'&&window.AppartmanBridge.isActiveWorkspace(userId,buildingId,localBuildingNo));
@@ -1630,6 +1632,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(u))throw new Error('Kurulum için doğrulanmış kullanıcı kimliği gerekli.');
   const active=readSession();if(!active?.user?.id||String(active.user.id).toLowerCase()!==u.toLowerCase())throw new Error('İlk kurulum oturumu kullanıcı kimliğiyle eşleşmiyor.');
   userId=u;buildingId='setup';localBuildingNo=String(localNoValue||getLocalNo('guest','guest'));if(!/^YAPI-[0-9]{4,8}$/.test(localBuildingNo))throw new Error('Yerel Yapı No geçersiz.');workspace='user:'+u+':building:setup';verified=true;pendingSetup=true;localStorage.setItem(localNoKey(u,'setup'),localBuildingNo);
+  const guestWs='device:guest',pendingWs=workspace;KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,pendingWs);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
  }
  function bindBuilding(id){
   requireVerified();
@@ -1640,7 +1643,7 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   const targetHasData=KEYS.some(k=>has(key(k,next)));
   if(targetHasData)throw new Error('Bu yapı için cihazda zaten ayrı bir yerel çalışma alanı var. Mevcut verilerin üzerine yazılmadı.');
   KEYS.forEach(k=>{const from=key(k,old),to=key(k,next);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});
-  buildingId=b;workspace=next;pendingSetup=false;localStorage.setItem(markerKey(userId),b);
+  buildingId=b;workspace=next;pendingSetup=false;localStorage.setItem(markerKey(userId),b);localStorage.setItem(localNoKey(userId,b),localBuildingNo);
  }
  function guest(localNoValue){
   const n=String(localNoValue||getLocalNo('guest','guest'));
@@ -6414,7 +6417,7 @@ function openDrawer(){
 async function drawerSignOut(){
  closeDrawer();
  if(window.APPartmanConfirmSignOut&&!await window.APPartmanConfirmSignOut())return;
- try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace();}await window.APPartmanCloud?.signOut?.();window.APPartmanWorkspace?.guest();}catch(e){console.warn('Yerel oturum kapatma uyarısı:',e);}
+ try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}await window.APPartmanCloud?.signOut?.();window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){console.warn('Yerel oturum kapatma uyarısı:',e);}
  location.reload();
 }
 function closeDrawer(){
@@ -7486,7 +7489,7 @@ function openMyBuildings(){
   try{const user=await window.APPartmanCloud.getCurrentUser();if(!user?.id)throw new Error('Oturum doğrulanamadı.');const memberships=await window.APPartmanCloud.getMemberships(user.id);S.cfg=S.cfg||{};
    if(memberships.length){const membership=memberships[0],target=String(membership.building_id);if(window.AppartmanBackup?.isAndroid){const ns=await window.APPartmanCloud.refreshSession();if(!ns?.access_token)throw new Error('Android güvenli çalışma alanı doğrulanamadı.');const nr=await window.AppartmanBackup.verifyAccountWorkspace(ns.access_token,user.id,target,window.APPartmanWorkspace?.getLocalNo?.(user.id,target)||window.APPartmanWorkspace?.current?.localBuildingNo);if(!['activated','offline_restored'].includes(nr?.status))throw new Error(nr?.reason||'Android kullanıcı/yapı çalışma alanı doğrulanamadı.');}const changed=window.APPartmanWorkspace?.activate(user.id,target,window.APPartmanWorkspace?.getLocalNo?.(user.id,target)||window.APPartmanWorkspace?.current?.localBuildingNo);if(changed){location.reload();return;}S.cfg.cloudMemberships=memberships.map(m=>({buildingId:m.building_id,role:m.role,name:m.buildings?.name||'',address:m.buildings?.address||''}));S.cfg.cloudBuildingId=target;S.cfg.cloudMembershipRole=membership.role;S.cfg.cloudSetupCompleted=true;S.cfg.cloudSetupPending=false;delete S.cfg.cloudSetupPendingAuth;if(save()===false)throw new Error('Yapı üyeliği yerel olarak kaydedilemedi.');running=false;refreshBuildingIdentity();return;}
    if(S.cfg.cloudSetupPendingAuth&&S.cfg.buildingName&&S.cfg.managerName){const workspaceApi=window.APPartmanWorkspace;const pendingKeys=workspaceApi?.keys||[];const pendingValues={};pendingKeys.forEach(k=>{const value=workspaceApi.get(k);if(value!==null&&value!==undefined)pendingValues[k]=value;});workspaceApi?.activatePendingSetup(user.id);Object.entries(pendingValues).forEach(([k,v])=>workspaceApi.set(k,v));const buildingId=await window.APPartmanCloud.registerBuilding(buildingPayload(S.cfg));window.APPartmanWorkspace?.bindBuilding(buildingId);S.cfg.cloudBuildingId=buildingId;S.cfg.cloudSetupCompleted=true;S.cfg.cloudSetupPending=false;delete S.cfg.cloudSetupPendingAuth;delete S.cfg.cloudPendingAuthUserId;if(save()===false)throw new Error('Bulut yapı kaydı oluşturuldu ancak yerel bağlantı kaydedilemedi.');running=false;refreshBuildingIdentity();showFirstWelcome();return;}
-   S.cfg.cloudSetupCompleted=false;S.cfg.cloudSetupPending=true;delete S.cfg.cloudBuildingId;delete S.cfg.cloudMemberships;window.APPartmanWorkspace?.activatePendingSetup(user.id);await showBuilding();
+   S.cfg.cloudSetupCompleted=false;S.cfg.cloudSetupPending=true;delete S.cfg.cloudBuildingId;delete S.cfg.cloudMemberships;window.APPartmanWorkspace?.activatePendingSetup(user.id,window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');await showBuilding();
   }catch(e){running=false;appAlert((e?.message||'Hesap ve yapı bilgileri doğrulanamadı.')+'\n\nMevcut yerel kayıtlarınız korunuyor.');}
  }
  window.addEventListener('online',async()=>{await apSyncTrustedServerDate();const st=apDeviceDateStatus(true);if(st.blocked)apShowDateGuardWarning(st);if(S?.cfg?.cloudSetupPendingAuth&&!running&&window.APPartmanCloud?.getSession?.())startAccountSetup();});
