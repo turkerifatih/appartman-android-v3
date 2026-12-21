@@ -7490,7 +7490,8 @@ function openMyBuildings(){
 (()=> {
 'use strict';
 const SUPABASE_URL='https://odsqjtjqodkwfvnwehus.supabase.co',SUPABASE_KEY='sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi',SESSION_KEY='appartman_supabase_session_v1';
-const VERIFY_URL='https://odsqjtjqodkwfvnwehus.supabase.co/functions/v1/auth-callback';\nlocalStorage.removeItem('appartman_pending_email_trial_v1');localStorage.removeItem('appartman_trial_reminder_day_v1');
+const VERIFY_URL='https://odsqjtjqodkwfvnwehus.supabase.co/functions/v1/auth-callback';
+localStorage.removeItem('appartman_pending_email_trial_v1');localStorage.removeItem('appartman_trial_reminder_day_v1');
 const headers=token=>({'Content-Type':'application/json','apikey':SUPABASE_KEY,'Authorization':'Bearer '+(token||SUPABASE_KEY)});
 const readSession=()=>{try{return JSON.parse(localStorage.getItem(SESSION_KEY)||'null')}catch(_){return null}};
 const writeSession=x=>localStorage.setItem(SESSION_KEY,JSON.stringify(x));
