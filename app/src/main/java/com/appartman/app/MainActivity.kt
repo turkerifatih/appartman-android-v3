@@ -24,6 +24,10 @@ class MainActivity : ComponentActivity() {
     private lateinit var webView: WebView
     private lateinit var rootLayout: FrameLayout
     private lateinit var backupManager: BackupManager
+    private lateinit var workspaceManager: WorkspaceManager
+    private lateinit var sessionVerifier: SessionVerifier
+    private lateinit var appBridge: AppBridge
+    private lateinit var installationId: String
     private var pendingFolderCallback: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
@@ -49,7 +53,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, true)
-        backupManager = BackupManager(this)
+        // Hesap alanı yalnızca native oturum ve bina üyeliği doğrulandıktan sonra açılır.
+        val installationPrefs = getSharedPreferences("appartman_installation_v1", MODE_PRIVATE)
+        installationId = installationPrefs.getString("installation_id", null)
+            ?: java.util.UUID.randomUUID().toString().also {
+                installationPrefs.edit().putString("installation_id", it).apply()
+            }
+        workspaceManager = WorkspaceManager(this)
+        workspaceManager.lockWorkspace()
+        sessionVerifier = SessionVerifier(this, workspaceManager)
+        backupManager = BackupManager(this, workspaceManager)
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
@@ -102,8 +115,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
-        val bridge = AppBridge(this, backupManager, { id -> pendingFolderCallback = id; folderPicker.launch(null) }, { finish() })
-        webView.addJavascriptInterface(bridge, "AppartmanBridge")
+        appBridge = AppBridge(
+            this,
+            backupManager,
+            workspaceManager,
+            sessionVerifier,
+            installationId,
+            { id -> pendingFolderCallback = id; folderPicker.launch(null) },
+            { finish() }
+        )
+        webView.addJavascriptInterface(appBridge, "AppartmanBridge")
         rootLayout = FrameLayout(this).apply {
             clipChildren = false
             clipToPadding = false
@@ -135,6 +156,10 @@ class MainActivity : ComponentActivity() {
               window.__APPartmanNativeResolve=(id,value,error)=>{const p=pending[id];if(!p)return;delete pending[id];error?p.reject(new Error(error)):p.resolve(value)};
               window.AppartmanBackup={
                 isAndroid:true,
+                verifyAccountWorkspace:(token,userId,buildingId)=>call('verifyAccountWorkspace',token,userId,buildingId),
+                activateGuestWorkspace:()=>call('activateGuestWorkspace'),
+                lockWorkspace:()=>call('lockWorkspace'),
+                validateBackupWorkspace:json=>call('validateBackupWorkspace',json),
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
@@ -185,6 +210,10 @@ class MainActivity : ComponentActivity() {
               };
               window.AppartmanBackup={
                 isAndroid:true,
+                verifyAccountWorkspace:(token,userId,buildingId)=>call('verifyAccountWorkspace',token,userId,buildingId),
+                activateGuestWorkspace:()=>call('activateGuestWorkspace'),
+                lockWorkspace:()=>call('lockWorkspace'),
+                validateBackupWorkspace:json=>call('validateBackupWorkspace',json),
                 hasBackupFolderAccess:()=>b.hasBackupFolderAccess(),
                 chooseBackupFolder:()=>call('chooseBackupFolder'),
                 saveBackup:(j,n)=>call('saveBackup',j,n),
@@ -397,6 +426,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        if (::appBridge.isInitialized) appBridge.close()
         if (::webView.isInitialized) { webView.removeJavascriptInterface("AppartmanBridge"); webView.destroy() }
         super.onDestroy()
     }

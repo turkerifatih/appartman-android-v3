@@ -15,8 +15,8 @@ erişilebilir biçimde yürütebilmesi amacıyla geliştirilmektedir.
   Uygulama adı                         APPartman
   Uygulama açıklaması                  Apartman ve Site Yönetimi
   Android paket adı (Application ID)   `com.appartman.app`
-  Mevcut sürüm                         `3.2.0`
-  Android versionCode                  `32000`
+  Mevcut sürüm                         `3.3.0`
+  Android versionCode                  `33000`
   Platform                             Android
   Arayüz dili                          Türkçe
   Geliştirici                          Fatih Türkeri

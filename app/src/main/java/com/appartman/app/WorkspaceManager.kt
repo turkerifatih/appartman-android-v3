@@ -1,0 +1,143 @@
+package com.appartman.app
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import java.io.File
+import java.security.KeyStore
+import java.security.MessageDigest
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+
+/**
+ * Isolated local workspace paths and Android-Keystore encryption for APPartman 3.3.0.
+ *
+ * IMPORTANT: authenticated identities may only be activated after SessionVerifier has
+ * checked the access token with Supabase Auth and confirmed active building membership.
+ * A UUID received from JavaScript alone is not an authorization credential.
+ *
+ * Legacy 3.2.x folders are deliberately never inspected, moved, imported, or deleted.
+ */
+class WorkspaceManager(context: Context) {
+    private val appContext = context.applicationContext
+    private val root = File(appContext.filesDir, "workspaces_v1").apply { mkdirs() }
+    @Volatile private var active: WorkspaceIdentity? = null
+
+    sealed class WorkspaceIdentity {
+        data class Guest(val installationId: String) : WorkspaceIdentity()
+        data class Account(val userId: String, val buildingId: String) : WorkspaceIdentity()
+    }
+
+    data class Workspace internal constructor(
+        val identity: WorkspaceIdentity,
+        val root: File,
+        val data: File,
+        val documents: File,
+        val receipts: File,
+        val decisions: File,
+        val backups: File,
+        val logs: File
+    )
+
+    /** Guest data is isolated per installation and never aliases an account workspace. */
+    @Synchronized
+    fun activateGuest(installationId: String): Workspace {
+        require(installationId.matches(Regex("[A-Za-z0-9_-]{8,100}"))) { "Geçersiz misafir alanı kimliği." }
+        return activate(WorkspaceIdentity.Guest(installationId))
+    }
+
+    /** Call only from native code after remote token + membership verification succeeds. */
+    @Synchronized
+    internal fun activateVerifiedAccount(userId: String, buildingId: String): Workspace {
+        requireUuid(userId, "Kullanıcı")
+        requireUuid(buildingId, "Bina")
+        return activate(WorkspaceIdentity.Account(userId.lowercase(), buildingId.lowercase()))
+    }
+
+    @Synchronized
+    fun lockWorkspace() { active = null }
+
+    @Synchronized
+    fun current(): Workspace {
+        val identity = active ?: error("Önce doğrulanmış bir APPartman çalışma alanı açılmalıdır.")
+        return workspaceFor(identity)
+    }
+
+    @Synchronized
+    fun hasActiveWorkspace(): Boolean = active != null
+
+    private fun activate(identity: WorkspaceIdentity): Workspace {
+        val workspace = workspaceFor(identity)
+        active = identity
+        return workspace
+    }
+
+    private fun workspaceFor(identity: WorkspaceIdentity): Workspace {
+        val namespace = when (identity) {
+            is WorkspaceIdentity.Guest -> "guest/${digest(identity.installationId)}"
+            is WorkspaceIdentity.Account -> "users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}"
+        }
+        val base = File(root, namespace).canonicalFile
+        check(base.path.startsWith(root.canonicalPath + File.separator)) { "Çalışma alanı yolu geçersiz." }
+        val dirs = listOf("Veriler", "Belgeler", "Makbuzlar", "Kararlar", "Yedekler", "Loglar")
+            .associateWith { name -> File(base, name).apply { if (!exists()) check(mkdirs()) { "$name klasörü oluşturulamadı." }; check(isDirectory) } }
+        return Workspace(identity, base, dirs.getValue("Veriler"), dirs.getValue("Belgeler"),
+            dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"))
+    }
+
+    /** AES-256-GCM encryption. The key never leaves Android Keystore. */
+    fun encrypt(plain: ByteArray): ByteArray {
+        require(plain.isNotEmpty()) { "Şifrelenecek veri boş." }
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.ENCRYPT_MODE, keyFor(current()))
+        val encrypted = cipher.doFinal(plain)
+        return MAGIC + cipher.iv + encrypted
+    }
+
+    fun decrypt(payload: ByteArray): ByteArray {
+        require(payload.size > MAGIC.size + IV_LENGTH && payload.copyOfRange(0, MAGIC.size).contentEquals(MAGIC)) {
+            "Şifreli dosya biçimi tanınmıyor."
+        }
+        val iv = payload.copyOfRange(MAGIC.size, MAGIC.size + IV_LENGTH)
+        val cipher = Cipher.getInstance(TRANSFORMATION)
+        cipher.init(Cipher.DECRYPT_MODE, keyFor(current()), GCMParameterSpec(TAG_BITS, iv))
+        return cipher.doFinal(payload.copyOfRange(MAGIC.size + IV_LENGTH, payload.size))
+    }
+
+    private fun keyFor(workspace: Workspace): SecretKey {
+        val alias = "appartman_ws_${digest(identityKey(workspace.identity))}"
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(alias, null) as? SecretKey)?.let { return it }
+        val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        generator.init(KeyGenParameterSpec.Builder(alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setRandomizedEncryptionRequired(true)
+            .setKeySize(256)
+            .build())
+        return generator.generateKey()
+    }
+
+    private fun identityKey(identity: WorkspaceIdentity): String = when (identity) {
+        is WorkspaceIdentity.Guest -> "guest:${identity.installationId}"
+        is WorkspaceIdentity.Account -> "account:${identity.userId}:${identity.buildingId}"
+    }
+
+    private fun requireUuid(value: String, label: String) {
+        require(value.matches(UUID_REGEX)) { "$label kimliği geçersiz." }
+    }
+
+    private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")
+        .digest(value.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
+
+    companion object {
+        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        private const val IV_LENGTH = 12
+        private const val TAG_BITS = 128
+        private val MAGIC = byteArrayOf(0x41, 0x50, 0x57, 0x31) // APW1
+        private val UUID_REGEX = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$")
+    }
+}
