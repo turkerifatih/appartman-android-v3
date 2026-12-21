@@ -7573,7 +7573,7 @@ async function syncNow(){
  if(busy)return;const x=current();if(!x.state||!x.buildingId||!x.localNo||!x.state.cfg?.cloudSetupCompleted||x.state.cfg?.cloudSetupPending)return;
  const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)return;
  const userId=String(session.user?.id||'');if(!userId||!x.ws?.authenticated||String(x.ws.userId)!==userId)return;
- const role=String(x.state.cfg.cloudMembershipRole||'owner');if(!['owner','admin','treasurer'].includes(role))return;
+ const role=String(x.state.cfg.cloudMembershipRole||'owner');const canWrite=['owner','admin','treasurer'].includes(role);
  busy=true;let meta=metaRead();
  try{
   const token=session.access_token;
@@ -7600,6 +7600,7 @@ async function syncNow(){
    }
    if(remoteRevision<Number(meta.revision))throw new Error('Bulut sürümü geriye gitmiş görünüyor. Güvenlik için eşitleme durduruldu.');
    if(localHash===meta.localHash)return;
+   if(!canWrite)throw new Error('Bu yapı salt okunur. Yerel değişiklikler buluta gönderilmedi.');
    await uploadDocuments(localState,x.buildingId,token,meta);
    const key=meta.pendingIdempotencyKey||makeUuid();
    meta.pendingIdempotencyKey=key;metaWrite(meta);
@@ -7607,6 +7608,7 @@ async function syncNow(){
    const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<=remoteRevision)throw new Error('Bulut kayıt sürümü doğrulanamadı.');
    meta={...meta,revision:savedRevision,localHash,uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);return;
   }
+  if(!canWrite)throw new Error('Bulutta henüz kayıt bulunmuyor ve bu yapı salt okunur.');
   const state=window.__APPartmanGetState();const localRaw=await localJson(state);await uploadDocuments(state,x.buildingId,token,meta);
   const key=meta.pendingIdempotencyKey||crypto.randomUUID();meta.pendingIdempotencyKey=key;metaWrite(meta);
   const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:0,p_data:state,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
