@@ -1697,9 +1697,13 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
  const key=(base,ws=workspace)=>base+'::ap33::'+enc(ws);
  const has=(k)=>localStorage.getItem(k)!==null;
  // One-time migration from the former single guest namespace; source keys remain intact.
- if(!userId){const oldGuest='device:guest';KEYS.forEach(k=>{const from=key(k,oldGuest),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
- // Offline-first handoff: preserve the guest snapshot in the account's setup namespace before app state loads.
- if(userId&&buildingId==='setup'){const guestWs='device:guest';KEYS.forEach(k=>{const from=key(k,guestWs),to=key(k,workspace);if(!has(to)&&has(from))localStorage.setItem(to,localStorage.getItem(from));});}
+ // Non-destructive migration: preserve old device:guest keys and copy them into the
+ // current Yapı No namespace. Also accept the newer guest namespace when resuming onboarding.
+ const legacyGuestNamespaces=['device:guest','device:guest:building:'+localBuildingNo];
+ if(!userId){KEYS.forEach(k=>{const to=key(k,workspace);if(has(to))return;for(const sourceWs of legacyGuestNamespaces){const from=key(k,sourceWs);if(has(from)){localStorage.setItem(to,localStorage.getItem(from));break;}}});}
+ // If a login interrupted onboarding, restore both generations of guest keys into the
+ // account's pending setup namespace before state is read. Source keys are never removed.
+ if(userId&&buildingId==='setup'){KEYS.forEach(k=>{const to=key(k,workspace);if(has(to))return;for(const sourceWs of legacyGuestNamespaces){const from=key(k,sourceWs);if(has(from)){localStorage.setItem(to,localStorage.getItem(from));break;}}});}
  const isAndroid=!!(window.AppartmanBridge&&typeof window.AppartmanBridge.isActiveWorkspace==='function');
  const nativeMatches=(u,b,n)=>!isAndroid||window.AppartmanBridge.isActiveWorkspace(String(u||''),String(b||''),String(n||''))===true;
  const requireVerified=()=>{
@@ -6805,7 +6809,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   return false;
  }
  function parentTab(){
-  const parents={borcEntry:'borc',autoDebt:'borc',autoDebtEdit:'autoDebt',autoDebtArchive:'autoDebt',borcHistory:'borcEntry',borcEdit:'borcEntry',lateFeeHub:'borc',lateFeeActive:'lateFeeHub',lateFeeArchive:'lateFeeHub',menuInfo:'__menu',projeler:'__menu',yedek:'__menu',reset:'__menu'};
+  const parents={guideCenter:'ayar',borcEntry:'borc',autoDebt:'borc',autoDebtEdit:'autoDebt',autoDebtArchive:'autoDebt',borcHistory:'borcEntry',borcEdit:'borcEntry',lateFeeHub:'borc',lateFeeActive:'lateFeeHub',lateFeeArchive:'lateFeeHub',menuInfo:'__menu',projeler:'__menu',yedek:'__menu',reset:'__menu'};
   if(tab==='tahsilat'&&payScreen!=='home'){payScreen='home';payUnit='';payDebtId='';paySelectedIds=[];paySelectAcc='';return 'tahsilat';}
   if(tab==='dosya'&&decisionMode!=='list'){decisionMode='list';decisionPickedFiles=[];return 'dosya';}
   if(tab==='daire'&&sel){sel=null;return 'daire';}
