@@ -3465,7 +3465,7 @@ const cashBalance=()=>r2(tot(allTx(),'gelir','')-tot(allTx(),'gider',''));
 
 function cl(){$('#sh').innerHTML=''}
 function sheet(title,f,ok,del){
- $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet"><h3>${esc(title)}</h3>${del?'<p class="sheet-note">Bu kaydı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</p>':''}${f.map(x=>`<div class="sheet-field ${['avenue','street'].includes(x.k)?'ap33-address-field':''}"><label>${esc(x.l)}</label>${
+ $('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet"><h3>${esc(title)}</h3>${del?'<p class="sheet-note">Bu kaydı silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.</p>':''}${f.map(x=>`<div class="sheet-field ${['avenue','cadde','sokak'].includes(x.k)?'ap33-address-field':''}"><label>${esc(x.l)}</label>${
   x.t==='select'?`<select id="sheet-${x.k}" name="${x.k}" ${['district','neighborhood'].includes(x.k)&&!x.o.length?'disabled':''}>${x.o.length?x.o.map(o=>`<option value="${esc(o)}" ${o===x.v?'selected':''}>${esc(o)}</option>`).join(''):`<option value="">${x.k==='city'?'İl seçiniz':x.k==='district'?'Önce il seçiniz':'Önce ilçe seçiniz'}</option>`}</select>`
   :x.t==='exempt'?`<div class="unit-exempt-panel"><label class="unit-check"><input type="checkbox" name="exemptMaster" ${x.v&&x.v.length?'checked':''}> Muafiyet</label><div class="unit-exempt-accounts unit-entry-exempt" ${x.v&&x.v.length?'':'hidden'}>${EXEMPT_ACCOUNTS.map(a=>`<label><input type="checkbox" name="exemptAcc" value="${a}" ${(x.v||[]).includes(a)?'checked':''}> ${a==='Genel Gider'?'Aidat':a}</label>`).join('')}</div></div>`
   :x.t==='textarea'?`<textarea name="${x.k}" rows="8">${esc(x.v||'')}</textarea>`
