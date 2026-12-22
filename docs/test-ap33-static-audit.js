@@ -63,6 +63,12 @@ check('First welcome card uses compact layout', html.includes('ap33-first-welcom
 check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
 check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
+check('System admin can open selected building data', html.includes('openSystemAdminBuilding') && html.includes('getBuildingStateForSystemAdmin') && html.includes("rpc/load_building_state"));
+check('System admin selected building is marked read-only', html.includes('window.__AP_SYSTEM_ADMIN_READONLY=true') && html.includes("target.cfg.cloudMembershipRole='viewer'"));
+check('Read-only mode blocks and restores all save attempts', html.includes('if(window.__AP_SYSTEM_ADMIN_READONLY)') && html.includes('window.__AP_SYSTEM_ADMIN_SNAPSHOT'));
+check('Read-only mode blocks destructive reset and delete', html.includes('Salt okunur görünümde sıfırlama yapılamaz.') && html.includes('Salt okunur görünümde veri silinemez.'));
+check('Admin own building state is restored after directory return', html.includes('__AP_SYSTEM_ADMIN_ORIGINAL_STATE'));
+check('Verileri Sil action exists below reset', html.includes('backup-reset-delete-button') && html.includes('>Verileri Sil</button>'));
 
 // localStorage is limited to explicitly enumerated identity/workspace/UI metadata.
 // Business records remain in the native encrypted workspace; these keys are not business data.
