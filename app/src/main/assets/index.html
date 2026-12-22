@@ -6044,7 +6044,7 @@ async function openBuildingInfoForm(onComplete){
  sheet('Apartman / Site Bilgileri',fields,v=>{if(!saveBuildingInfo(v))return false;if(typeof onComplete==='function')onComplete();return true;});
  const root=document.querySelector('#sh .sheet');
  const typeSelect=root?.querySelector('select[name="buildingType"]'),blocksInput=root?.querySelector('input[name="blockCount"]');
- if(typeSelect&&blocksInput){const wrap=blocksInput.closest('.sheet-field')||blocksInput.parentElement;const update=()=>{wrap.style.display=typeSelect.value==='Site'?'block':'none';};typeSelect.addEventListener('change',update);update();}
+ if(typeSelect&&blocksInput){const wrap=blocksInput.closest('.sheet-field')||blocksInput.parentElement;const update=()=>{wrap.style.display=typeSelect.value==='Site'?'block':'none';blocksInput.required=typeSelect.value==='Site';};typeSelect.addEventListener('change',update);update();}
 
 }
 
