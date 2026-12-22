@@ -6835,7 +6835,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   const select=document.querySelector('.app-select-sheet');if(select){select.remove();return true;}
   const month=document.getElementById('appMonthPicker');if(month){month.remove();return true;}
   const preview=document.getElementById('receiptPreviewOverlay')||document.getElementById('unitReportPreviewOverlay')||document.getElementById('appDocumentPreview');if(preview){preview.querySelector('#receiptPreviewClose,#unitReportClose,#appDocumentClose')?.click();if(preview.isConnected)preview.remove();return true;}
-  const welcome=document.querySelector('.welcome-backdrop');if(welcome){const cancel=welcome.querySelector('#welcomeCancel,.welcome-later');if(cancel)cancel.click();else welcome.remove();return true;}
+  const welcome=document.querySelector('.welcome-backdrop');if(welcome){const isSetup=welcome.classList.contains('ap33-setup-backdrop');const cancel=welcome.querySelector('#welcomeCancel,.welcome-later');if(cancel)cancel.click();else welcome.remove();if(isSetup&&window.APPartmanAccountSetup?.isPending?.()&&window.APPartmanCloud?.getSession?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
   const modal=document.querySelector('.backup-modal-backdrop,.reset-modal-backdrop,.project-modal-backdrop');if(modal){modal.remove();return true;}
   const sh=document.getElementById('sh');if(sh&&sh.firstElementChild){cl();if(window.APPartmanAccountSetup?.isPending?.()&&window.APPartmanCloud?.getSession?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
   if(drawerOpen){closeDrawer();return true;}
