@@ -52,7 +52,14 @@ check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*
 check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
 check('Scoped cache provider path', paths.includes('shared_v1/'));
 check('Manual address registration uses RPC v5', html.includes("rpc/register_building_v5"));
-check('Bulvar and Cadde/Sokak are mutually exclusive', html.includes("Bulvar veya Cadde/Sokak alanlarından yalnızca birini doldurun."));
+check('Bulvar, Cadde and Sokak are mutually exclusive', html.includes("Bulvar, Cadde veya Sokak alanlarından yalnızca birini doldurun."));
+check('Offline first-run setup starts without reload loop', html.includes('offlineSetupReady') && html.includes('window.__APPartmanStartLocalSetup'));
+check('Offline setup remains available on next launch', html.includes('cloudSetupPendingAuth&&S?.cfg?.buildingName&&S?.cfg?.managerName'));
+check('Three separate address fields exist', html.includes("k:'avenue'") && html.includes("k:'cadde'") && html.includes("k:'sokak'"));
+check('Address detail and catalogue notice removed', !html.includes('Adres tarifi / ek bilgi') && !html.includes('İnternet bağlantısı veya adres kataloğu gerekmez.'));
+check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'"));
+check('Drawer exposes login and registration actions', html.includes("drawerOpenAuth('login')") && html.includes("drawerOpenAuth('signup')"));
+check('First welcome card uses compact layout', html.includes('ap33-first-welcome-card'));
 check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
 check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
