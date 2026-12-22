@@ -58,7 +58,7 @@ check('Offline setup remains available on next launch', html.includes('cloudSetu
 check('Cadde and Sokak fields exist side by side', html.includes("k:'cadde'") && html.includes("k:'sokak'") && html.includes("width:calc(50% - 5px)"));
 check('Address detail and catalogue notice removed', !html.includes('Adres tarifi / ek bilgi') && !html.includes('İnternet bağlantısı veya adres kataloğu gerekmez.'));
 check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'") && html.includes("wrap.hidden=type.value!=='Site'"));
-check('Drawer exposes login and registration actions', html.includes("drawerOpenAuth('login')") && html.includes("drawerOpenAuth('signup')"));
+check('Drawer exposes combined login and registration entry point', html.includes("drawerOpenAuth('login')") && html.includes('Giriş Yap / Hesap Oluştur'));
 check('First welcome card uses compact layout', html.includes('ap33-first-welcome-card'));
 check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
