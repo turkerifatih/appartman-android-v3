@@ -1582,6 +1582,25 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
   }
 }
 </style>
+<style id="ap33-requested-ui-polish">
+.ap33-auth-card.ap33-first-welcome-card{height:auto!important;min-height:0!important;max-height:calc(100dvh - 48px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;justify-content:center!important;padding:22px 20px!important}
+.ap33-first-welcome-card .welcome-logo{max-height:88px!important;margin-bottom:10px!important}
+.ap33-first-welcome-card .ap33-auth-sub{margin:0 0 16px!important}
+.drawer-account{display:flex;gap:8px;margin:10px 0 2px;padding:0 2px}
+.drawer-account button{flex:1;min-height:42px;border:1px solid #526782;border-radius:11px;background:#263951;color:#e7edf7;font:700 13px inherit}
+.drawer-account button.primary{background:linear-gradient(145deg,#7650a8,#56347f);border-color:#a88acb;color:#fff}
+.drawer-account-active{flex-direction:column;gap:3px;background:#ffffff09;border:1px solid #ffffff18;border-radius:11px;padding:9px 11px}
+.drawer-account-label{color:#9eacc0;font-size:10px;letter-spacing:.3px}
+.drawer-account-active strong{font-size:13px;overflow-wrap:anywhere}
+.drawer-signout{align-self:stretch!important;justify-content:flex-start!important;text-align:left!important;gap:13px!important;width:100%!important;min-height:49px!important;margin:6px 0 2px!important;padding:0 12px!important;border:1px solid #0000!important;border-radius:13px!important;background:#ffffff0b!important;color:#e7edf7!important;opacity:1!important;font:600 14px inherit!important;display:flex!important}
+.drawer-signout svg{width:21px;height:21px;flex:none;fill:none;stroke:#b8acdf;stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round}
+.ap33-setup-card .ap33-auth-field.ap33-address-field{display:inline-block!important;vertical-align:top!important;width:calc(33.333% - 6px)!important;flex:0 0 calc(33.333% - 6px)!important}
+.ap33-setup-card .ap33-auth-field.ap33-address-field+.ap33-auth-field.ap33-address-field{margin-left:0!important}
+.sheet .sheet-field.ap33-address-field{display:inline-block!important;vertical-align:top!important;width:calc(33.333% - 6px)!important}
+.sheet .sheet-field.ap33-address-field+.sheet-field.ap33-address-field{margin-left:0!important}
+.ap33-setup-card .ap33-auth-fields{column-gap:7px!important}
+.ap33-setup-card .ap33-auth-field.ap33-address-field input{padding-left:8px!important;padding-right:8px!important;font-size:14px!important}
+</style>
 </head><body><script id="ap33-workspace-isolation">
 /* APPartman 3.3.1 v18 – hesap/yapı bazlı yerel çalışma alanı.
    Eski global kayıtlar silinmez; kimliği doğrulanmış hesaba otomatik aktarılmaz. */
@@ -5986,14 +6005,14 @@ function buildingInfoFields(){
  return [
   {k:'buildingName',l:'Yapı adı',t:'text',v:buildingName(),required:true},
   {k:'buildingType',l:'Yapı türü',t:'select',o:['Apartman','Site'],v:type},
+  {k:'blockCount',l:'Blok sayısı',t:'number',v:S.cfg.blockCount||'',required:true},
   {k:'city',l:'İl',t:'text',v:S.cfg.city||parts[parts.length-1]||'',required:true},
   {k:'district',l:'İlçe',t:'text',v:S.cfg.district||parts[parts.length-2]||'',required:true},
   {k:'neighborhood',l:'Mahalle',t:'text',v:S.cfg.neighborhood||parts[parts.length-5]||'',required:true},
   {k:'avenue',l:'Bulvar',t:'text',v:S.cfg.avenue||'',required:false},
-  {k:'street',l:'Cadde / Sokak',t:'text',v:S.cfg.street||'',required:false},
-  {k:'buildingNoOrSite',l:'Bina numarası',t:'text',v:S.cfg.buildingNoOrSite||parts[parts.length-3]||'',required:true},
-  {k:'addressDetail',l:'Adres tarifi / ek bilgi (isteğe bağlı)',t:'text',v:S.cfg.addressDetail||''},
-  {k:'blockCount',l:'Blok sayısı (yalnızca site için)',t:'number',v:S.cfg.blockCount||''}
+  {k:'cadde',l:'Cadde',t:'text',v:S.cfg.streetType==='Cadde'?S.cfg.street||'':'',required:false},
+  {k:'sokak',l:'Sokak',t:'text',v:S.cfg.streetType==='Sokak'?S.cfg.street||'':'',required:false},
+  {k:'buildingNoOrSite',l:'Bina numarası',t:'text',v:S.cfg.buildingNoOrSite||parts[parts.length-3]||'',required:true}
  ];
 }
 
@@ -6003,12 +6022,14 @@ function saveBuildingInfo(v){
  for(const [key,label] of [['city','il'],['district','ilçe'],['neighborhood','mahalle'],['buildingNoOrSite','bina numarası']]){
   if(!String(v[key]||'').trim())return setupValidationFail('Lütfen '+label+' bilgisini girin.');
  }
- const avenue=String(v.avenue||'').trim(),street=String(v.street||'').trim();
- if((!avenue&&!street)||(avenue&&street))return setupValidationFail('Bulvar veya Cadde/Sokak alanlarından yalnızca birini doldurun.');
+ const avenue=String(v.avenue||'').trim(),cadde=String(v.cadde||'').trim(),sokak=String(v.sokak||'').trim();
+ const filled=[avenue,cadde,sokak].filter(Boolean).length;
+ if(filled!==1)return setupValidationFail('Bulvar, Cadde veya Sokak alanlarından yalnızca birini doldurun.');
  if(v.buildingType==='Site'&&(!v.blockCount||Number(v.blockCount)<1||!Number.isInteger(Number(v.blockCount))))return setupValidationFail('Site için geçerli bir blok sayısı girin.');
  S.cfg=S.cfg||{};S.cfg.buildingName=String(v.buildingName).trim();S.cfg.city=String(v.city||'').trim();S.cfg.district=String(v.district||'').trim();S.cfg.neighborhood=String(v.neighborhood||'').trim();
- S.cfg.avenue=avenue;S.cfg.street=street;delete S.cfg.provinceId;delete S.cfg.districtId;delete S.cfg.neighborhoodId;delete S.cfg.avenueId;delete S.cfg.streetId;S.cfg.buildingNoOrSite=String(v.buildingNoOrSite).trim();S.cfg.addressDetail=String(v.addressDetail||'').trim();
- S.cfg.buildingAddress=[S.cfg.neighborhood+' Mah.',avenue||street,'No: '+S.cfg.buildingNoOrSite,S.cfg.district,S.cfg.city,S.cfg.addressDetail].filter(Boolean).join(', ');
+ S.cfg.avenue=avenue;S.cfg.streetType=cadde?'Cadde':sokak?'Sokak':'';S.cfg.street=cadde||sokak;delete S.cfg.addressDetail;delete S.cfg.provinceId;delete S.cfg.districtId;delete S.cfg.neighborhoodId;delete S.cfg.avenueId;delete S.cfg.streetId;S.cfg.buildingNoOrSite=String(v.buildingNoOrSite).trim();
+ const streetLabel=cadde?'Cadde: ':sokak?'Sokak: ':'';
+ S.cfg.buildingAddress=[S.cfg.neighborhood+' Mah.',avenue||streetLabel+S.cfg.street,'No: '+S.cfg.buildingNoOrSite,S.cfg.district,S.cfg.city].filter(Boolean).join(', ');
  S.cfg.buildingType=v.buildingType;S.cfg.blockCount=v.buildingType==='Site'?Number(v.blockCount):'';refreshBuildingIdentity();settingsExpanded='building';return true;
 }
 async function openBuildingInfoForm(onComplete){
@@ -6056,7 +6077,9 @@ const drawerItems=[
 function renderDrawer(){
  const d=$('#appDrawer');
  if(!d)return;
- d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>`).join('')}</div><button type="button" class="drawer-signout" onclick="drawerSignOut()">Oturumu Kapat</button>`;
+ const session=window.APPartmanCloud?.getSession?.(),signedIn=!!session?.access_token;
+ const accountPanel=signedIn?`<div class="drawer-account drawer-account-active"><span class="drawer-account-label">Hesap</span><strong>${esc(session.user?.email||'Oturum açık')}</strong></div>`:`<div class="drawer-account"><button type="button" onclick="drawerOpenAuth('login')">Giriş Yap</button><button type="button" class="primary" onclick="drawerOpenAuth('signup')">Hesap Oluştur</button></div>`;
+ d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${accountPanel}${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>`).join('')}</div><button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>`;
 }
 
 
@@ -6429,6 +6452,7 @@ async function drawerSignOut(){
  try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}await window.APPartmanCloud?.signOut?.();window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){console.warn('Yerel oturum kapatma uyarısı:',e);}
  location.reload();
 }
+function drawerOpenAuth(mode){closeDrawer();window.APPartmanShowAuth?.();if(mode==='signup')document.querySelector('.ap33-auth-backdrop [data-mode="signup"]')?.click();}
 function closeDrawer(){
  const d=$('#appDrawer'),b=$('#drawerBackdrop');
  if(!d||!b)return;
@@ -7500,19 +7524,21 @@ async function switchMyBuilding(buildingId){
 (function(){
  'use strict';let running=false;
  const escOpt=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- const buildingPayload=cfg=>({p_name:cfg.buildingName,p_manager_name:cfg.managerName,p_manager_phone:cfg.managerPhone||null,p_city:cfg.city,p_district:cfg.district,p_neighborhood:cfg.neighborhood,p_avenue:cfg.avenue||null,p_street:cfg.street||null,p_building_no:cfg.buildingNoOrSite,p_building_type:cfg.buildingType||'Apartman',p_block_count:cfg.buildingType==='Site'?Number(cfg.blockCount):null,p_address_detail:cfg.addressDetail||null});
- function showFirstWelcome(){const key='appartman_first_welcome_shown_v1';if(localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');const o=document.createElement('div');o.className='welcome-backdrop ap33-auth-backdrop';o.innerHTML=`<section class="welcome-card ap33-auth-card" role="dialog" aria-modal="true"><img class="welcome-logo" src="${APP_LOGO}" alt="APPartman logosu"><h2 class="ap33-auth-heading">Hoş geldiniz!</h2><p class="ap33-auth-sub">Kullanım kılavuzu ve yardım merkezine göz atabilirsiniz.</p><div class="ap33-auth-tabs"><button type="button" data-close> Kapat </button><button type="button" class="active" data-guide>Git</button></div></section>`;document.body.appendChild(o);const close=()=>o.remove();o.addEventListener('click',e=>{if(e.target===o)close();});o.querySelector('[data-close]').onclick=close;o.querySelector('[data-guide]').onclick=()=>{close();tab='guideCenter';sel=null;lastRenderedTab='';R();const root=document.getElementById('app');if(root)root.scrollTop=0;};}
+ const buildingPayload=cfg=>({p_name:cfg.buildingName,p_manager_name:cfg.managerName,p_manager_phone:cfg.managerPhone||null,p_city:cfg.city,p_district:cfg.district,p_neighborhood:cfg.neighborhood,p_avenue:cfg.avenue||null,p_street:cfg.street?(cfg.streetType?cfg.streetType+': ':'')+cfg.street:null,p_building_no:cfg.buildingNoOrSite,p_building_type:cfg.buildingType||'Apartman',p_block_count:cfg.buildingType==='Site'?Number(cfg.blockCount):null,p_address_detail:null});
+ function showFirstWelcome(){const key='appartman_first_welcome_shown_v1';if(localStorage.getItem(key)==='1')return;localStorage.setItem(key,'1');const o=document.createElement('div');o.className='welcome-backdrop ap33-auth-backdrop';o.innerHTML=`<section class="welcome-card ap33-auth-card ap33-first-welcome-card" role="dialog" aria-modal="true"><img class="welcome-logo" src="${APP_LOGO}" alt="APPartman logosu"><h2 class="ap33-auth-heading">Hoş geldiniz!</h2><p class="ap33-auth-sub">İlk kullanımınızdan önce Kullanım Kılavuzu ve Yardım Merkezi’ne göz atarak uygulamanın temel adımlarını ve özelliklerini keşfedebilirsiniz.</p><div class="ap33-auth-tabs"><button type="button" data-close> Kapat </button><button type="button" class="active" data-guide>Git</button></div></section>`;document.body.appendChild(o);const close=()=>o.remove();o.addEventListener('click',e=>{if(e.target===o)close();});o.querySelector('[data-close]').onclick=close;o.querySelector('[data-guide]').onclick=()=>{close();tab='guideCenter';sel=null;lastRenderedTab='';R();const root=document.getElementById('app');if(root)root.scrollTop=0;};}
  async function makeSetupScreen(title,subtitle,fields,saveFn,nextFn,step){
   const overlay=document.createElement('div');overlay.className='welcome-backdrop ap33-auth-backdrop ap33-setup-backdrop';
-  const fieldHtml=fields.map(f=>`<div class="ap33-auth-field ${['avenue','street'].includes(f.k)?'ap33-address-field':''}"><label>${f.l}</label>${f.t==='select'?`<select id="ap33-${f.k}" name="${f.k}"><option value="">Seçiniz</option>${f.o.map(o=>`<option value="${escOpt(o.id??o)}" ${String(o.name??o)===String(f.v)?'selected':''}>${escOpt(o.name??o)}</option>`).join('')}</select>`:`<input id="ap33-${f.k}" name="${f.k}" type="${f.t==='number'?'number':f.t==='email'?'email':'text'}" value="${escOpt(f.v||'')}" placeholder="${['city','district','neighborhood'].includes(f.k)?f.l+' bilgisini girin':''}" ${f.t==='number'?'min="1" step="1"':''} ${f.required?'required':''}>`}</div>`).join('');
+  const fieldHtml=fields.map(f=>`<div class="ap33-auth-field ${['avenue','cadde','sokak'].includes(f.k)?'ap33-address-field':''}"><label>${f.l}</label>${f.t==='select'?`<select id="ap33-${f.k}" name="${f.k}"><option value="">Seçiniz</option>${f.o.map(o=>`<option value="${escOpt(o.id??o)}" ${String(o.name??o)===String(f.v)?'selected':''}>${escOpt(o.name??o)}</option>`).join('')}</select>`:`<input id="ap33-${f.k}" name="${f.k}" type="${f.t==='number'?'number':f.t==='email'?'email':'text'}" value="${escOpt(f.v||'')}" placeholder="${['city','district','neighborhood'].includes(f.k)?f.l+' bilgisini girin':''}" ${f.t==='number'?'min="1" step="1"':''} ${f.required&&f.k!=='blockCount'?'required':''}>`}</div>`).join('');
   overlay.innerHTML=`<section class="welcome-card ap33-auth-card ap33-setup-card" role="dialog" aria-modal="true"><img class="welcome-logo" src="${APP_LOGO}" alt="APPartman logosu"><h2 class="ap33-auth-heading">${title}</h2><p class="ap33-auth-sub">${subtitle}</p><div class="ap33-auth-fields">${fieldHtml}</div>${step===1?'<label class="ap33-address-consent"><input id="ap33AddressConsent" type="checkbox"><span>Girdiğim adres bilgilerinin yapı kaydı için kullanılmasını onaylıyorum.</span></label>':''}<div class="ap33-auth-status" role="status" aria-live="polite">Adres bilgilerini elle girin.</div><button type="button" class="welcome-primary ap33-auth-primary">${step===1?'Yapı Bilgilerini Kaydet ve Devam Et':'Kurulumu Tamamla'}</button><div class="ap33-setup-step">${step} / 2</div></section>`;
   document.body.appendChild(overlay);
   const card=overlay.querySelector('.ap33-setup-card'),status=card.querySelector('.ap33-auth-status'),button=card.querySelector('.ap33-auth-primary');
   const preview=window.__AP_AUTH_PREVIEW_MODE===true;
   if(preview){status.textContent='Önizleme modu etkin. Bu ekranda hiçbir bilgi kaydedilmez.';const close=document.createElement('button');close.type='button';close.className='welcome-later ap33-preview-close';close.textContent='Test Merkezi’ne Dön';close.onclick=()=>window.__APPartmanClosePreview?.();card.appendChild(close);}
-  status.textContent=preview?'Önizleme modu etkin. Bilgiler yalnızca ekranda görüntülenir; kayıt yapılmaz.':'Adres bilgilerini manuel olarak girin. İnternet bağlantısı veya adres kataloğu gerekmez.';
+  status.textContent=preview?'Önizleme modu etkin. Bilgiler yalnızca ekranda görüntülenir; kayıt yapılmaz.':(step===1?'Zorunlu alanları doldurun.':'Yönetici bilgilerinizi girin.');
   const type=card.querySelector('[name="buildingType"]'),blocks=card.querySelector('[name="blockCount"]');
-  if(type&&blocks){const wrap=blocks.closest('.ap33-auth-field')||blocks.parentElement;const update=()=>{if(wrap)wrap.hidden=type.value!=='Site';};type.addEventListener('change',update);update();}
+  if(type&&blocks){const wrap=blocks.closest('.ap33-auth-field')||blocks.parentElement;const update=()=>{if(wrap){wrap.hidden=type.value!=='Site';blocks.required=type.value==='Site';}};type.addEventListener('change',update);update();}
+  const streetFields=['avenue','cadde','sokak'].map(k=>card.querySelector('[name="'+k+'"]')).filter(Boolean);
+  streetFields.forEach(input=>input.addEventListener('input',()=>{if(input.value.trim())streetFields.forEach(other=>{if(other!==input)other.value='';});}));
   const collect=()=>{const v={};card.querySelectorAll('[name]').forEach(el=>{v[el.name]=el.value;});return v;};
   button.onclick=async()=>{if(button.disabled)return;if(preview){appToast('Önizleme modu: kayıt yapılmadı.',null,null,3200);if(step===1){overlay.remove();await nextFn();}else{window.__APPartmanClosePreview?.();}return;}const v=collect();if(step===1&&!card.querySelector('#ap33AddressConsent')?.checked){status.textContent='Adres kaydedilecektir. Devam etmek için onay kutusunu işaretleyin.';return;}button.disabled=true;button.textContent='Kaydediliyor…';window.__APPartmanSetupError='';try{const ok=await saveFn(v);if(ok===false){const message=window.__APPartmanSetupError||status.textContent||'Zorunlu alanları kontrol edip tekrar deneyin.';status.textContent=message;appToast('⚠ '+message,null,null,4200);return;}appToast('✓ '+(step===1?'Yapı bilgileri kaydedildi.':'Yönetici bilgileri kaydedildi.'),null,null,3200);overlay.remove();await nextFn();}catch(e){const message=e?.message||'İşlem tamamlanamadı. Girdiğiniz bilgiler korunuyor.';status.textContent=message;appToast('⚠ '+message,null,null,4800);}finally{if(document.body.contains(overlay)){button.disabled=false;button.textContent=step===1?'Yapı Bilgilerini Kaydet ve Devam Et':'Kurulumu Tamamla';}}};
   return overlay;
@@ -7579,10 +7605,10 @@ function showAuth(initialMessage=''){if(document.querySelector('.ap33-auth-backd
  overlay.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>{mode=b.dataset.mode;overlay.querySelectorAll('[data-mode]').forEach(x=>x.classList.toggle('active',x===b));submit.textContent=mode==='login'?'Giriş Yap':'Hesap Oluştur';again.hidden=mode!=='signup';password.autocomplete=mode==='login'?'current-password':'new-password';status.textContent='';});
  submit.onclick=async()=>{if(window.__AP_AUTH_PREVIEW_MODE===true){const message='Önizleme modu: giriş veya kayıt isteği gönderilmedi.';status.textContent=message;appToast('ℹ '+message,null,null,3200);return;}const email=overlay.querySelector('#ap33Email').value.trim(),pass=password.value,confirm=passwordAgain.value;if(!email||!/^\S+@\S+\.\S+$/.test(email)){failAuth('Geçerli bir e-posta adresi girin.');return;}if(pass.length<8){failAuth('Şifre en az 8 karakter olmalıdır.');return;}if(mode==='signup'&&pass!==confirm){failAuth('Şifreler birbiriyle aynı değil.');return;}submit.disabled=true;submit.textContent='Bağlanıyor…';status.textContent='';try{const d=mode==='login'?await authRequest('token?grant_type=password',{email,password:pass}):await authRequest('signup',{email,password:pass});if(d.access_token){writeSession({...d,expires_at:Math.floor(Date.now()/1000)+(d.expires_in||3600)});overlay.remove();appToast(mode==='login'?'Giriş başarılı.':'Hesabınız başarıyla oluşturuldu.');if(typeof window.__APPartmanCloudAuthReady==='function')window.__APPartmanCloudAuthReady();}else if(mode==='signup'&&d.user&&Array.isArray(d.user.identities)&&d.user.identities.length===0){failAuth('Bu e-posta adresiyle zaten hesap oluşturulmuş. Giriş yapmayı deneyin.');}else if(mode==='signup'&&d.user?.id){throw new Error('Hesap oluşturuldu ancak oturum anahtarı alınamadı. Bağlantıyı kontrol edip tekrar giriş yapın.');}else throw new Error('Oturum bilgisi alınamadı.');}catch(e){const message=authErrorTr(e);status.textContent=message;appToast('⚠ '+message,null,null,4800);}finally{submit.disabled=false;submit.textContent=mode==='login'?'Giriş Yap':'Hesap Oluştur';}};
  if(window.__AP_AUTH_PREVIEW_MODE===true)overlay.querySelector('#ap33Offline').hidden=true;
- overlay.querySelector('#ap33Offline').onclick=async()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)return;try{if(window.AppartmanBackup?.isAndroid)await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){status.textContent='Çevrimdışı çalışma alanı açılamadı: '+(e.message||e);return;}location.reload();};}
+ overlay.querySelector('#ap33Offline').onclick=async()=>{if(window.__AP_AUTH_PREVIEW_MODE===true)return;const localNo=window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001';try{if(window.AppartmanBackup?.isAndroid)await window.AppartmanBackup.activateGuestWorkspace(localNo);window.APPartmanWorkspace?.guest(localNo);overlay.remove();const start=window.__APPartmanStartLocalSetup;if(typeof start==='function')await start();else throw new Error('Çevrimdışı kurulum ekranı hazır değil.');}catch(e){status.textContent='Çevrimdışı kullanım başlatılamadı: '+(e.message||e);appToast('⚠ '+status.textContent,null,null,4800);}};}
 window.APPartmanShowAuth=showAuth;
 window.APPartmanConfirmSignOut=()=>new Promise(resolve=>{const overlay=document.createElement('div');overlay.className='welcome-backdrop ap33-auth-backdrop';overlay.innerHTML=`<section class="welcome-card ap33-auth-card" role="dialog" aria-modal="true"><img class="welcome-logo" src="${APP_LOGO}" alt="APPartman logosu"><h2 class="ap33-auth-heading">Oturumu Kapat</h2><p class="ap33-auth-sub">Oturumunuzu kapatmak istiyor musunuz? Apartman kayıtlarınız cihazınızda korunur.</p><div class="ap33-auth-tabs"><button type="button" data-cancel>İptal</button><button type="button" data-confirm class="active">Oturumu Kapat</button></div></section>`;document.body.appendChild(overlay);overlay.querySelector('[data-cancel]').onclick=()=>{overlay.remove();resolve(false);};overlay.querySelector('[data-confirm]').onclick=()=>{overlay.remove();resolve(true);};});
-async function boot(){const session=await refreshSession();if(!session){const needsWorkspaceReload=!window.APPartmanWorkspace?.current?.verified;try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){console.warn('Giriş ekranı öncesi yerel oturum kilidi:',e);}if(needsWorkspaceReload){location.reload();return;}showAuth();return;}if(typeof window.__APPartmanCloudAuthReady==='function')window.__APPartmanCloudAuthReady();}
+async function boot(){const session=await refreshSession();if(!session){const needsWorkspaceReload=!window.APPartmanWorkspace?.current?.verified;try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){console.warn('Giriş ekranı öncesi yerel oturum kilidi:',e);}if(needsWorkspaceReload){location.reload();return;}const offlineSetupReady=!!(S?.cfg?.cloudSetupCompleted&&S?.cfg?.cloudSetupPendingAuth&&S?.cfg?.buildingName&&S?.cfg?.managerName);if(offlineSetupReady){refreshBuildingIdentity();return;}showAuth();return;}if(typeof window.__APPartmanCloudAuthReady==='function')window.__APPartmanCloudAuthReady();}
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',boot,{once:true});else boot();
 })();
 </script>
