@@ -41,7 +41,7 @@ check('Supabase Auth user endpoint', session.includes('/auth/v1/user'));
 check('Membership RLS query', session.includes('/rest/v1/building_members?select=building_id,role'));
 check('No nonexistent membership status filter', !/building_members[^\n]*status=eq\./.test(session));
 check('Active building check', session.includes('/rest/v1/buildings?select=id,status&id=eq.') && session.includes('status=eq.active'));
-check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId)') > session.indexOf('if (!activeBuilding)'));
+check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo)') > session.indexOf('if (!activeBuilding)'));
 
 // Native storage paths and cryptographic boundaries.
 check('Account storage includes user and building namespaces', workspace.includes('users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}'));
@@ -51,6 +51,11 @@ check('Backup owner validation', backup.includes('backupUser.equals(identity.use
 check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*filesDir.*legacy/i.test(workspace));
 check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
 check('Scoped cache provider path', paths.includes('shared_v1/'));
+check('Manual address registration uses RPC v5', html.includes("rpc/register_building_v5"));
+check('Bulvar and Cadde/Sokak are mutually exclusive', html.includes("Bulvar veya Cadde/Sokak alanlarından yalnızca birini doldurun."));
+check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
+check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
+check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
 
 // Direct localStorage calls outside the workspace adapter must be session/identity metadata only.
 const lines = html.split(/\r?\n/);
