@@ -18,20 +18,20 @@ function check(name, condition, detail='') {
 }
 
 // Embedded scripts must parse as JavaScript.
-const scripts = [...html.matchAll(/<script\\b([^>]*)>([\\s\\S]*?)<\\/script\\s*>/gi)];
+const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script\s*>/gi)];
 let parsed = 0;
 for (let i=0; i<scripts.length; i++) {
   const attrs=scripts[i][1]||'', code=scripts[i][2]||'';
-  if (/type\\s*=\\s*["'](?:application\\/json|application\\/ld\\+json|text\\/template)/i.test(attrs) || !code.trim()) continue;
+  if (/type\s*=\s*["'](?:application\/json|application\/ld\+json|text\/template)/i.test(attrs) || !code.trim()) continue;
   try { new vm.Script(code, {filename:`index.html:inline-${i+1}`}); parsed++; }
   catch(e) { check(`Inline JS block ${i+1}`, false, e.message); }
 }
 check('Inline JavaScript parse', parsed===12, `parsed=${parsed}, total=${scripts.length}`);
 
 // Native bridge methods used by the facade must exist in AppBridge.
-const facade = main.match(/window\\.AppartmanBackup=\\{([\\s\\S]*?)\\n\\s*\\};/);
-const calls = [...main.matchAll(/call\\('([A-Za-z0-9_]+)'/g)].map(m=>m[1]);
-const nativeMethods = new Set([...bridge.matchAll(/@JavascriptInterface\\s+fun\\s+([A-Za-z0-9_]+)/g)].map(m=>m[1]));
+const facade = main.match(/window\.AppartmanBackup=\{([\s\S]*?)\n\s*\};/);
+const calls = [...main.matchAll(/call\('([A-Za-z0-9_]+)'/g)].map(m=>m[1]);
+const nativeMethods = new Set([...bridge.matchAll(/@JavascriptInterface\s+fun\s+([A-Za-z0-9_]+)/g)].map(m=>m[1]));
 const missing = [...new Set(calls)].filter(m=>!nativeMethods.has(m));
 check('Native bridge method parity', missing.length===0, missing.join(', '));
 check('Bridge facade present', !!facade);
@@ -39,7 +39,7 @@ check('Bridge facade present', !!facade);
 // Auth identity and membership are verified from the access token, not a JS UUID.
 check('Supabase Auth user endpoint', session.includes('/auth/v1/user'));
 check('Membership RLS query', session.includes('/rest/v1/building_members?select=building_id,role'));
-check('No nonexistent membership status filter', !/building_members[^\\n]*status=eq\\./.test(session));
+check('No nonexistent membership status filter', !/building_members[^\n]*status=eq\./.test(session));
 check('Active building check', session.includes('/rest/v1/buildings?select=id,status&id=eq.') && session.includes('status=eq.active'));
 check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo)') > session.indexOf('if (!activeBuilding)'));
 
@@ -48,7 +48,7 @@ check('Account storage includes user and building namespaces', workspace.include
 check('Guest storage is separate', workspace.includes('guest/${digest(identity.installationId)}'));
 check('Keystore AES-GCM', workspace.includes('AndroidKeyStore') && workspace.includes('AES/GCM/NoPadding'));
 check('Backup owner validation', backup.includes('backupUser.equals(identity.userId') && backup.includes('backupBuilding.equals(identity.buildingId'));
-check('Legacy folders not referenced for migration', !/renameTo\\(.*legacy|copy.*filesDir.*legacy/i.test(workspace));
+check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*filesDir.*legacy/i.test(workspace));
 check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
 check('Scoped cache provider path', paths.includes('shared_v1/'));
 check('Manual address registration uses RPC v5', html.includes("rpc/register_building_v5"));
@@ -59,9 +59,9 @@ check('System admin read-only building directory exists', html.includes('openSys
 
 // localStorage is limited to explicitly enumerated identity/workspace/UI metadata.
 // Business records remain in the native encrypted workspace; these keys are not business data.
-const lines = html.split(/\\r?\\n/);
+const lines = html.split(/\r?\n/);
 const direct = [];
-for (let i=0;i<lines.length;i++) if (/localStorage\\.(getItem|setItem|removeItem)\\(/.test(lines[i])) direct.push({line:i+1,text:lines[i].trim()});
+for (let i=0;i<lines.length;i++) if (/localStorage\.(getItem|setItem|removeItem)\(/.test(lines[i])) direct.push({line:i+1,text:lines[i].trim()});
 const approvedMetadata = [
   'LOCAL_COUNTER', 'localNoKey(', 'pendingSetupKey(',
   'appartman_active_guest_building_no_v1', 'appartman_first_welcome_shown_v1',
@@ -71,7 +71,7 @@ const approvedMetadata = [
   'from)', 'to)', 'old)', 'apWGet=', 'apWSet=', 'apWRemove='
 ];
 const unexpected = direct.filter(x => !approvedMetadata.some(token => x.text.includes(token)));
-check('Direct localStorage usage limited to approved metadata keys', unexpected.length===0, unexpected.map(x=>`${x.line}:${x.text}`).join('\\n'));
+check('Direct localStorage usage limited to approved metadata keys', unexpected.length===0, unexpected.map(x=>`${x.line}:${x.text}`).join('\n'));
 
 const failed=checks.filter(x=>!x.pass);
 console.log(`APPartman 3.3.1 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
