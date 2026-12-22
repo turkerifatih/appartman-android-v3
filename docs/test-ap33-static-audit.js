@@ -70,7 +70,9 @@ check('Read-only mode blocks and restores all save attempts', html.includes('if(
 check('Read-only mode blocks destructive reset and delete', html.includes('Salt okunur görünümde sıfırlama yapılamaz.') && html.includes('Salt okunur görünümde veri silinemez.'));
 check('Admin own building state is restored after directory return', html.includes('__AP_SYSTEM_ADMIN_ORIGINAL_STATE'));
 check('Verileri Sil is in a separate card outside reset card', html.includes('<article class="backup-delete-card">') && html.includes('backup-reset-card .backup-reset-delete-button{display:none!important}'));
-check('Drawer account actions are stacked and left aligned', html.includes('.drawer-account{flex-direction:column!important') && html.includes('.drawer-manager-name{justify-content:flex-start!important'));
+check('Drawer has one combined auth action and hides signed-in email', html.includes('Giriş Yap / Hesap Oluştur') && !html.includes('session.user?.email||\'Oturum açık\''));
+check('Manager name is centered in drawer', html.includes('.drawer-manager-name{justify-content:center!important;text-align:center!important'));
+check('System admin building cards are vertical, without view CTA, and scrollable', html.includes('.ap33-admin-building-row{display:flex!important;flex-direction:column!important') && !html.includes('Yapıyı Görüntüle →') && html.includes('.ap33-mb-card{max-height:82dvh!important;overflow-y:auto!important'));
 
 // localStorage is limited to explicitly enumerated identity/workspace/UI metadata.
 // Business records remain in the native encrypted workspace; these keys are not business data.
