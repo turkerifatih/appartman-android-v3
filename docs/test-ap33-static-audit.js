@@ -65,6 +65,6 @@ const unexpected = direct.filter(x => !/SESSION|SESSION_KEY|markerKey\(|const ha
 check('Direct localStorage usage bounded to session/workspace adapter', unexpected.length===0, unexpected.map(x=>`${x.line}:${x.text}`).join('\n'));
 
 const failed=checks.filter(x=>!x.pass);
-console.log(`APPartman 3.3.0 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
+console.log(`APPartman 3.3.1 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
 for(const c of checks) console.log(`${c.pass?'PASS':'FAIL'} ${c.name}${c.detail?` — ${c.detail}`:''}`);
 if(failed.length) process.exit(1);
