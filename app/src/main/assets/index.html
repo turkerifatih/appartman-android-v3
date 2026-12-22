@@ -6699,7 +6699,7 @@ async function requireAndroidFileAccess(){
  return await showAndroidFileAccessWelcome(false);
 }
 function showFirstWelcome(){
- const key='appartman_first_welcome_shown_v2';if(localStorage.getItem(key)==='1'||document.querySelector('.ap33-first-welcome-card'))return;localStorage.setItem(key,'1');
+ const key='appartman_first_welcome_shown_v1';if(localStorage.getItem(key)==='1'||document.querySelector('.ap33-first-welcome-card'))return;localStorage.setItem(key,'1');
  const o=document.createElement('div');o.className='welcome-backdrop ap33-auth-backdrop';
  o.innerHTML='<section class="welcome-card ap33-auth-card ap33-first-welcome-card" role="dialog" aria-modal="true" aria-labelledby="ap33FirstWelcomeTitle"><img class="welcome-logo" src="'+APP_LOGO+'" alt="APPartman logosu"><h2 id="ap33FirstWelcomeTitle" class="ap33-auth-heading">Hoş geldiniz!</h2><p class="ap33-auth-sub">Uygulamaya başlamadan önce Kullanım Kılavuzu ve Yardım Merkezi’ni inceleyerek temel adımları ve özellikleri keşfedebilirsiniz.</p><div class="ap33-auth-tabs"><button type="button" data-close>Kapat</button><button type="button" class="active" data-guide>Kullanım Kılavuzuna Git</button></div></section>';
  document.body.appendChild(o);const close=()=>o.remove();o.addEventListener('click',e=>{if(e.target===o)close();});o.querySelector('[data-close]').onclick=close;o.querySelector('[data-guide]').onclick=()=>{close();tab='guideCenter';sel=null;lastRenderedTab='';R();const root=document.getElementById('app');if(root)root.scrollTop=0;};
