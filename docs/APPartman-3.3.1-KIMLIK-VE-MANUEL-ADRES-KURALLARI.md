@@ -11,7 +11,7 @@
 - Bulvar ile Cadde/Sokak alanları aynı satırda gösterilir ve yalnızca biri doldurulur.
 - Adres kataloğu/JSON verisi uygulama akışında kullanılmaz.
 - Tam adres paketi Supabase `buildings.address_package` alanında tutulur; yapı UUID'si bu kayda atanır.
-- Yapı adı ve normalize edilmiş tam adres eşleşmesi, veritabanındaki unique index ile tekilleştirilir.
+- Normalize edilmiş tam adres, yapı adından bağımsız olarak global unique index ile tekilleştirilir; aynı adres başka bir yapı adıyla da ikinci kez kaydedilemez.
 
 ## Yapı yetkileri
 - Her hesap, system admin dahil, en fazla iki yapı üyeliğine sahip olabilir; sınır hem kayıt RPC'sinde hem üyelik trigger'ında uygulanır.
