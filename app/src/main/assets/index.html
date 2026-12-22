@@ -6034,6 +6034,7 @@ function saveBuildingInfo(v){
  S.cfg.buildingType=v.buildingType;S.cfg.blockCount=v.buildingType==='Site'?Number(v.blockCount):'';refreshBuildingIdentity();settingsExpanded='building';return true;
 }
 async function openBuildingInfoForm(onComplete){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yapı bilgileri değiştirilemez.',null,null,3200);return;}
  const fields=buildingInfoFields();
  sheet('Apartman / Site Bilgileri',fields,v=>{if(!saveBuildingInfo(v))return false;if(typeof onComplete==='function')onComplete();return true;});
  const root=document.querySelector('#sh .sheet');
@@ -6060,6 +6061,7 @@ function saveManagerInfo(v){
  return true;
 }
 function openManagerInfoForm(onComplete){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yönetici bilgileri değiştirilemez.',null,null,3200);return;}
  const fields=managerInfoFields();
  const session=window.APPartmanCloud?.getSession?.();
  if(!S.cfg.managerEmail&&session?.user?.email)fields.find(x=>x.k==='managerEmail').v=session.user.email;
@@ -6262,6 +6264,7 @@ function validateAppBackupPayload(payload){
 }
 function apValidateBackupWorkspace(payload){const current=window.APPartmanWorkspace?.current||{};const owner=payload?.data?.workspace;if(!owner){if(current.authenticated)throw new Error('Bu eski yedekte hesap/yapı sahipliği bilgisi bulunmuyor. Güvenlik nedeniyle oturum açıkken otomatik geri yükleme engellendi. Önce çevrimdışı çalışma alanında kontrol edin.');return true;}if(String(owner.userId||'')!==String(current.userId||'')||String(owner.buildingId||'')!==String(current.buildingId||''))throw new Error('Bu yedek farklı bir kullanıcıya veya yapıya ait. Mevcut çalışma alanına geri yüklenmedi.');return true;}
 async function selectAppBackup(){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yedek geri yüklenemez.',null,null,3200);return;}
  if(!await requireAndroidFileAccess())return;
  try{
   if(window.AppartmanBackup&&typeof window.AppartmanBackup.listBackups==='function'&&typeof window.AppartmanBackup.readBackup==='function'){
@@ -6298,6 +6301,7 @@ async function loadNativeAppBackup(index){
  }catch(e){showBackupMessage(e.message||'Yedek dosyası açılamadı.','error');}
 }
 async function handleBackupFile(input){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yedek geri yüklenemez.',null,null,3200);return;}
  const file=input.files&&input.files[0];if(!file)return;
  try{
   if(file.size>BACKUP_MAX_BYTES)throw new Error('Yedek dosyası 250 MB sınırını aşıyor.');
@@ -7527,8 +7531,8 @@ async function openSystemAdminBuilding(buildingId){
  }catch(e){appToast('Yapı açılamadı: '+(e?.message||e),null,null,4800);}
 }
 function switchLocalBuilding(localNo){(async()=>{try{if(save()===false)throw new Error('Mevcut yapı kaydedilemedi.');if(window.AppartmanBackup?.isAndroid)await window.AppartmanBackup.activateGuestWorkspace(localNo);window.APPartmanWorkspace?.guest(localNo);cl();location.reload();}catch(e){appToast('Yerel yapı açılamadı: '+(e?.message||e),null,null,4500);}})();}
-function startNewCloudBuilding(){cl();if(!window.__APPartmanStartNewBuilding){appAlert('Yeni yapı kurulum ekranı henüz hazır değil.');return;}window.__APPartmanStartNewBuilding();}
-function startNewOfflineBuilding(){cl();if(!window.__APPartmanStartNewOfflineBuilding){appAlert('Yeni yerel yapı kurulumu açılamadı.');return;}window.__APPartmanStartNewOfflineBuilding();}
+function startNewCloudBuilding(){if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yeni yapı oluşturulamaz.',null,null,3200);return;}cl();if(!window.__APPartmanStartNewBuilding){appAlert('Yeni yapı kurulum ekranı henüz hazır değil.');return;}window.__APPartmanStartNewBuilding();}
+function startNewOfflineBuilding(){if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde yeni yapı oluşturulamaz.',null,null,3200);return;}cl();if(!window.__APPartmanStartNewOfflineBuilding){appAlert('Yeni yerel yapı kurulumu açılamadı.');return;}window.__APPartmanStartNewOfflineBuilding();}
 async function switchMyBuilding(buildingId){
  try{
   const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)throw new Error('Yapı değiştirmek için giriş yapmalısınız.');
