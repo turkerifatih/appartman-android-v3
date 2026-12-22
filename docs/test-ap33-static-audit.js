@@ -52,23 +52,25 @@ check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*
 check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
 check('Scoped cache provider path', paths.includes('shared_v1/'));
 check('Manual address registration uses RPC v5', html.includes("rpc/register_building_v5"));
-check('Bulvar, Cadde and Sokak are mutually exclusive', html.includes("Bulvar, Cadde veya Sokak alanlarından yalnızca birini doldurun."));
+check('Cadde and Sokak are mutually exclusive', html.includes("Cadde veya Sokak alanlarından yalnızca birini doldurun.") && !html.includes("k:'avenue'"));
 check('Offline first-run setup starts without reload loop', html.includes('offlineSetupReady') && html.includes('window.__APPartmanStartLocalSetup'));
 check('Offline setup remains available on next launch', html.includes('cloudSetupPendingAuth&&S?.cfg?.buildingName&&S?.cfg?.managerName'));
-check('Three separate address fields exist', html.includes("k:'avenue'") && html.includes("k:'cadde'") && html.includes("k:'sokak'"));
+check('Cadde and Sokak fields exist side by side', html.includes("k:'cadde'") && html.includes("k:'sokak'") && html.includes("width:calc(50% - 5px)"));
 check('Address detail and catalogue notice removed', !html.includes('Adres tarifi / ek bilgi') && !html.includes('İnternet bağlantısı veya adres kataloğu gerekmez.'));
-check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'"));
+check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'") && html.includes("wrap.hidden=type.value!=='Site'"));
 check('Drawer exposes login and registration actions', html.includes("drawerOpenAuth('login')") && html.includes("drawerOpenAuth('signup')"));
 check('First welcome card uses compact layout', html.includes('ap33-first-welcome-card'));
 check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
 check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
 check('System admin can open selected building data', html.includes('openSystemAdminBuilding') && html.includes('getBuildingStateForSystemAdmin') && html.includes("rpc/load_building_state"));
+check('System admin read-only handles buildings without app-state rows', html.includes('migrateState({units:[],pays:[],tx:[]') && html.includes('getAllBuildingsForSystemAdmin();') && html.includes("buildingName:meta.name"));
 check('System admin selected building is marked read-only', html.includes('window.__AP_SYSTEM_ADMIN_READONLY=true') && html.includes("target.cfg.cloudMembershipRole='viewer'"));
 check('Read-only mode blocks and restores all save attempts', html.includes('if(window.__AP_SYSTEM_ADMIN_READONLY)') && html.includes('window.__AP_SYSTEM_ADMIN_SNAPSHOT'));
 check('Read-only mode blocks destructive reset and delete', html.includes('Salt okunur görünümde sıfırlama yapılamaz.') && html.includes('Salt okunur görünümde veri silinemez.'));
 check('Admin own building state is restored after directory return', html.includes('__AP_SYSTEM_ADMIN_ORIGINAL_STATE'));
-check('Verileri Sil action exists below reset', html.includes('backup-reset-delete-button') && html.includes('>Verileri Sil</button>'));
+check('Verileri Sil is in a separate card outside reset card', html.includes('<article class="backup-delete-card">') && html.includes('backup-reset-card .backup-reset-delete-button{display:none!important}'));
+check('Drawer account actions are stacked and left aligned', html.includes('.drawer-account{flex-direction:column!important') && html.includes('.drawer-manager-name{justify-content:flex-start!important'));
 
 // localStorage is limited to explicitly enumerated identity/workspace/UI metadata.
 // Business records remain in the native encrypted workspace; these keys are not business data.
