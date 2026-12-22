@@ -14,9 +14,11 @@
 - Yapı adı ve normalize edilmiş tam adres eşleşmesi, veritabanındaki unique index ile tekilleştirilir.
 
 ## Yapı yetkileri
-- Standart hesap en fazla iki yapı üyeliğine sahip olabilir; kontrol üyelik trigger'ında uygulanır.
-- System admin tüm yapı kayıtlarını SELECT ile görebilir; bu politika yazma yetkisi vermez.
-- Yapı oluşturma yalnızca `register_building_v5` RPC üzerinden yapılır. Doğrudan authenticated INSERT kapalıdır.
+- Her hesap, system admin dahil, en fazla iki yapı üyeliğine sahip olabilir; sınır hem kayıt RPC'sinde hem üyelik trigger'ında uygulanır.
+- System admin tüm yapıların kayıtlarını, üyeliklerini, uygulama durumlarını, senkronizasyon loglarını ve belge nesnelerini salt okunur görebilir. Bu okuma politikaları INSERT/UPDATE/DELETE yetkisi vermez.
+- Yapı oluşturma yalnızca `register_building_v5` RPC üzerinden yapılır. Doğrudan authenticated INSERT/UPDATE kapalıdır.
+- Eski adres kataloğu tablolarının istemci erişimi kaldırılmıştır; uygulama akışında adres JSON'u veya katalog Edge Function kullanılmaz.
+- E-posta callback Edge Function 410 `retired` yanıtı verir; doğrulama ve e-posta ile şifre sıfırlama akışı kullanılmaz.
 
 ## Test sınırları
 - Bu değişiklikler 3.3.1 geliştirme dalına aittir.
