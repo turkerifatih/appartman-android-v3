@@ -6182,7 +6182,7 @@ function renderDrawer(){
  if(!d)return;
  const session=window.APPartmanCloud?.getSession?.(),signedIn=!!session?.access_token;
  const authAction=signedIn?'':`<button type="button" class="drawer-link drawer-auth-action" onclick="drawerOpenAuth('login')"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Giriş Yap / Hesap Oluştur</span></button>`;
- d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`${key==='ayar'?authAction:''}<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>${key==='iletisim'?'<button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>':''}`).join('')}</div>`;
+ d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>${key==='ayar'?authAction:''}${key==='iletisim'?'<button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>':''}`).join('')}</div>`;
 }
 
 
@@ -6697,9 +6697,12 @@ async function requireAndroidFileAccess(){
  return await showAndroidFileAccessWelcome(false);
 }
 function showFirstWelcome(){
- // 3.3.1 kimlik doğrulama akışında eski karşılama penceresi devre dışıdır.
- return;
+ const key='appartman_first_welcome_shown_v2';if(localStorage.getItem(key)==='1'||document.querySelector('.ap33-first-welcome-card'))return;localStorage.setItem(key,'1');
+ const o=document.createElement('div');o.className='welcome-backdrop ap33-auth-backdrop';
+ o.innerHTML='<section class="welcome-card ap33-auth-card ap33-first-welcome-card" role="dialog" aria-modal="true" aria-labelledby="ap33FirstWelcomeTitle"><img class="welcome-logo" src="'+APP_LOGO+'" alt="APPartman logosu"><h2 id="ap33FirstWelcomeTitle" class="ap33-auth-heading">Hoş geldiniz!</h2><p class="ap33-auth-sub">Uygulamaya başlamadan önce Kullanım Kılavuzu ve Yardım Merkezi’ni inceleyerek temel adımları ve özellikleri keşfedebilirsiniz.</p><div class="ap33-auth-tabs"><button type="button" data-close>Kapat</button><button type="button" class="active" data-guide>Kullanım Kılavuzuna Git</button></div></section>';
+ document.body.appendChild(o);const close=()=>o.remove();o.addEventListener('click',e=>{if(e.target===o)close();});o.querySelector('[data-close]').onclick=close;o.querySelector('[data-guide]').onclick=()=>{close();tab='guideCenter';sel=null;lastRenderedTab='';R();const root=document.getElementById('app');if(root)root.scrollTop=0;};
 }
+window.__APPartmanShowFirstWelcome=showFirstWelcome;
 
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&drawerOpen)closeDrawer();});
 window.addEventListener('resize',()=>{if(drawerOpen)openDrawer();});
@@ -6832,7 +6835,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   const preview=document.getElementById('receiptPreviewOverlay')||document.getElementById('unitReportPreviewOverlay')||document.getElementById('appDocumentPreview');if(preview){preview.querySelector('#receiptPreviewClose,#unitReportClose,#appDocumentClose')?.click();if(preview.isConnected)preview.remove();return true;}
   const welcome=document.querySelector('.welcome-backdrop');if(welcome){const cancel=welcome.querySelector('#welcomeCancel,.welcome-later');if(cancel)cancel.click();else welcome.remove();return true;}
   const modal=document.querySelector('.backup-modal-backdrop,.reset-modal-backdrop,.project-modal-backdrop');if(modal){modal.remove();return true;}
-  const sh=document.getElementById('sh');if(sh&&sh.firstElementChild){cl();return true;}
+  const sh=document.getElementById('sh');if(sh&&sh.firstElementChild){cl();if(window.APPartmanAccountSetup?.isPending?.()&&window.APPartmanCloud?.getSession?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
   if(drawerOpen){closeDrawer();return true;}
   return false;
  }
