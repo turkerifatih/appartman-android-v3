@@ -1615,7 +1615,62 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
 .ap33-admin-building-row{display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:flex-start!important;gap:0!important;text-align:left!important;padding:15px 16px!important}
 .ap33-admin-building-row .ap33-mb-name{font-size:16px!important;font-weight:850!important;line-height:1.3!important;margin:0 0 5px!important}
 .ap33-admin-building-row .ap33-mb-address{font-size:13px!important;line-height:1.4!important;margin-top:5px!important;opacity:.78!important}
-</style></head><body><script id="ap33-workspace-isolation">
+</style>
+<style id="ap33-dec22-ui-fixes">
+/* Çıkış onayı: içerik kadar yükseklik, dikey boşlukları azalt. */
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .welcome-card{
+ height:auto!important;min-height:0!important;max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+ overflow:hidden!important;justify-content:center!important;padding:14px 18px!important;gap:0!important;
+}
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .welcome-logo{max-height:78px!important;margin:0 auto 8px!important}
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-heading{margin:0 0 10px!important}
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-sub{margin:0 0 12px!important}
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-tabs{margin:8px 0!important}
+.ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-tabs button{min-height:42px!important}
+/* Menüde tüm satırların metin ve ikonları ortalansın. */
+.drawer-auth-action,.drawer-links .drawer-link,.drawer-signout{
+ justify-content:center!important;text-align:center!important;gap:10px!important;
+}
+.drawer-auth-action span,.drawer-links .drawer-link span,.drawer-signout span{text-align:center!important}
+.drawer-auth-action svg,.drawer-links .drawer-link svg,.drawer-signout svg{flex:0 0 21px!important}
+.drawer-links{padding-top:12px!important}
+.drawer-signout{margin:2px 0 2px!important}
+/* İlk kurulum: tüm alanlar tek ekranda; modalın içinde/dışında kaydırma yok. */
+.ap33-setup-backdrop{
+ align-items:center!important;justify-content:center!important;overflow:hidden!important;
+ padding:8px 12px calc(8px + env(safe-area-inset-bottom))!important;
+}
+.ap33-setup-card{
+ width:min(100%,560px)!important;max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom))!important;
+ height:auto!important;min-height:0!important;overflow:hidden!important;justify-content:center!important;
+ padding:12px 16px!important;margin:auto!important;
+}
+.ap33-setup-card .welcome-logo{max-width:150px!important;max-height:62px!important;margin:0 auto 5px!important}
+.ap33-setup-card .ap33-auth-heading{font-size:20px!important;margin:0 0 4px!important}
+.ap33-setup-card .ap33-auth-sub{font-size:11px!important;line-height:1.25!important;margin:0 0 5px!important}
+.ap33-setup-card .ap33-auth-fields{gap:0 7px!important;margin-top:2px!important}
+.ap33-setup-card .ap33-auth-field{margin:3px 0!important;font-size:12px!important;line-height:1.2!important}
+.ap33-setup-card .ap33-auth-field input,.ap33-setup-card .ap33-auth-field select{
+ min-height:37px!important;height:37px!important;padding:6px 10px!important;margin-top:3px!important;
+ border-radius:10px!important;font-size:14px!important;
+}
+.ap33-setup-card .ap33-auth-field[hidden]{display:none!important}
+.ap33-setup-card .ap33-address-consent{margin:5px 0!important;padding:7px 9px!important;font-size:10px!important;line-height:1.25!important}
+.ap33-setup-card .ap33-auth-status{min-height:0!important;margin:3px 0!important;font-size:10px!important;line-height:1.2!important}
+.ap33-setup-card .ap33-auth-primary{min-height:40px!important;margin-top:5px!important;padding:8px 10px!important;font-size:13px!important}
+.ap33-setup-card .ap33-setup-step{margin-top:3px!important;font-size:10px!important}
+.ap33-setup-card .ap33-preview-close{margin-top:3px!important;padding:5px!important}
+.app-select-sheet{z-index:100010!important}
+.app-select-panel{position:relative;z-index:100011!important;max-height:min(62dvh,560px)!important}
+@media(max-height:760px){
+ .ap33-setup-card{padding:8px 12px!important}
+ .ap33-setup-card .welcome-logo{max-width:120px!important;max-height:48px!important}
+ .ap33-setup-card .ap33-auth-field{margin:2px 0!important}
+ .ap33-setup-card .ap33-auth-field input,.ap33-setup-card .ap33-auth-field select{height:33px!important;min-height:33px!important}
+ .ap33-setup-card .ap33-auth-primary{min-height:36px!important}
+}
+</style>
+</head><body><script id="ap33-workspace-isolation">
 /* APPartman 3.3.1 v18 – hesap/yapı bazlı yerel çalışma alanı.
    Eski global kayıtlar silinmez; kimliği doğrulanmış hesaba otomatik aktarılmaz. */
 (()=>{
@@ -6095,7 +6150,7 @@ function renderDrawer(){
  if(!d)return;
  const session=window.APPartmanCloud?.getSession?.(),signedIn=!!session?.access_token;
  const authAction=signedIn?'':`<button type="button" class="drawer-link drawer-auth-action" onclick="drawerOpenAuth('login')"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Giriş Yap / Hesap Oluştur</span></button>`;
- d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}${authAction}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>`).join('')}</div><button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>`;
+ d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}${authAction}<div class="drawer-links">${drawerItems.filter(i=>i[2]!=='paylas'||PLAY_STORE_URL).map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>${key==='iletisim'?'<button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>':''}`).join('')}</div>`;
 }
 
 
