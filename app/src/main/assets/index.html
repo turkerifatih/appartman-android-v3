@@ -1627,13 +1627,13 @@ body.drawer-open .pay-select-compact .pay-action-panel{display:none!important;vi
 .ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-sub{margin:0 0 12px!important}
 .ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-tabs{margin:8px 0!important}
 .ap33-auth-backdrop:not(.ap33-setup-backdrop) .ap33-auth-tabs button{min-height:42px!important}
-/* Menüde tüm satırların metin ve ikonları ortalansın. */
-.drawer-auth-action,.drawer-links .drawer-link,.drawer-signout{
- justify-content:center!important;text-align:center!important;gap:10px!important;
-}
-.drawer-auth-action span,.drawer-links .drawer-link span,.drawer-signout span{text-align:center!important}
-.drawer-auth-action svg,.drawer-links .drawer-link svg,.drawer-signout svg{flex:0 0 21px!important}
-.drawer-links{padding-top:12px!important}
+/* Menü: yedi buton tek grup; tüm ikonlar ve yazılar aynı hizada, sola yaslı. */
+.drawer-links{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:stretch!important;gap:6px!important;padding-top:8px!important}
+.drawer-links .drawer-link,.drawer-links .drawer-auth-action,.drawer-links .drawer-signout{box-sizing:border-box!important;display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:flex-start!important;text-align:left!important;text-align-last:left!important;gap:13px!important;width:100%!important;min-height:49px!important;margin:0!important;padding:0 12px!important;border:1px solid #0000!important;border-radius:13px!important;background:#ffffff0b!important;color:#e7edf7!important;font:600 14px inherit!important}
+.drawer-links .drawer-auth-action{border-color:#0000!important;background:#ffffff0b!important}
+.drawer-links .drawer-link span,.drawer-links .drawer-auth-action span,.drawer-links .drawer-signout span{display:block!important;flex:1 1 auto!important;text-align:left!important;text-align-last:left!important}
+.drawer-links .drawer-link svg,.drawer-links .drawer-auth-action svg,.drawer-links .drawer-signout svg{flex:0 0 21px!important;width:21px!important;height:21px!important;margin:0!important}
+.drawer-links .drawer-signout{margin:0!important}
 .drawer-signout{margin:2px 0 2px!important}
 /* İlk kurulum: tüm alanlar tek ekranda; modalın içinde/dışında kaydırma yok. */
 .ap33-setup-backdrop{
@@ -6835,9 +6835,9 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   const select=document.querySelector('.app-select-sheet');if(select){select.remove();return true;}
   const month=document.getElementById('appMonthPicker');if(month){month.remove();return true;}
   const preview=document.getElementById('receiptPreviewOverlay')||document.getElementById('unitReportPreviewOverlay')||document.getElementById('appDocumentPreview');if(preview){preview.querySelector('#receiptPreviewClose,#unitReportClose,#appDocumentClose')?.click();if(preview.isConnected)preview.remove();return true;}
-  const welcome=document.querySelector('.welcome-backdrop');if(welcome){const isSetup=welcome.classList.contains('ap33-setup-backdrop');const cancel=welcome.querySelector('#welcomeCancel,.welcome-later');if(cancel)cancel.click();else welcome.remove();if(isSetup&&window.APPartmanAccountSetup?.isPending?.()&&window.APPartmanCloud?.getSession?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
+  const welcome=document.querySelector('.welcome-backdrop');if(welcome){const isSetup=welcome.classList.contains('ap33-setup-backdrop');const cancel=welcome.querySelector('#welcomeCancel,.welcome-later');if(cancel)cancel.click();else welcome.remove();if(isSetup&&window.APPartmanAccountSetup?.isPending?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
   const modal=document.querySelector('.backup-modal-backdrop,.reset-modal-backdrop,.project-modal-backdrop');if(modal){modal.remove();return true;}
-  const sh=document.getElementById('sh');if(sh&&sh.firstElementChild){cl();if(window.APPartmanAccountSetup?.isPending?.()&&window.APPartmanCloud?.getSession?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
+  const sh=document.getElementById('sh');if(sh&&sh.firstElementChild){cl();if(window.APPartmanAccountSetup?.isPending?.())setTimeout(()=>window.__APPartmanShowFirstWelcome?.(),350);return true;}
   if(drawerOpen){closeDrawer();return true;}
   return false;
  }
