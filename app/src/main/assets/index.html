@@ -7807,12 +7807,16 @@ async function cloudRow(bid,token){const rows=await requestRpc('load_building_st
 async function localJson(state){if(window.__APPartmanExternalizeDocuments)await window.__APPartmanExternalizeDocuments(state);const raw=window.__APPartmanSerializeState?window.__APPartmanSerializeState(state):JSON.stringify(state);if(window.save&&window.save()===false)throw new Error('Yerel kayıt tamamlanamadı; bulut eşitlemesi durduruldu.');return raw;}
 async function applyCloudState(data,bid,token){await downloadDocuments(data,bid,token);const target=window.__APPartmanGetState?.();if(!target)throw new Error('Yerel uygulama verisi bulunamadı.');for(const k of Object.keys(target))delete target[k];Object.assign(target,data);if(window.save&&window.save()===false)throw new Error('Bulut verisi yerel cihaza kaydedilemedi.');window.__APPartmanRender?.();}
 async function syncNow(){
- if(window.__AP_SYSTEM_ADMIN_READONLY)return;
- if(busy)return;const x=current();if(!x.state||!x.buildingId||!x.localNo||!x.state.cfg?.cloudSetupCompleted||x.state.cfg?.cloudSetupPending)return;
- const session=await window.APPartmanCloud?.refreshSession?.();if(!session?.access_token)return;
- const userId=String(session.user?.id||'');if(!userId||!x.ws?.authenticated||String(x.ws.userId)!==userId)return;
+ if(window.__AP_SYSTEM_ADMIN_READONLY)return {status:'readonly',message:'Salt okunur yönetici görünümünde senkronizasyon kapalı.'};
+ if(busy)return {status:'busy',message:'Senkronizasyon zaten devam ediyor.'};
+ const x=current();
+ if(!x.state||!x.buildingId||!x.localNo||!x.state.cfg?.cloudSetupCompleted||x.state.cfg?.cloudSetupPending){const message='Bulut eşitlemesi için kurulum tamamlanmalı ve yapı bağlantısı bulunmalıdır.';const m=metaRead();m.lastError=message;m.lastAttemptAt=Date.now();m.syncState='blocked';metaWrite(m);return {status:'blocked',message};}
+ const session=await window.APPartmanCloud?.refreshSession?.();
+ if(!session?.access_token){const message='Aktif bulut oturumu bulunamadı. İnternet bağlantısını ve giriş durumunu kontrol edin.';const m=metaRead();m.lastError=message;m.lastAttemptAt=Date.now();m.syncState='blocked';metaWrite(m);return {status:'blocked',message};}
+ const userId=String(session.user?.id||'');
+ if(!userId||!x.ws?.authenticated||String(x.ws.userId)!==userId){const message='Cihaz çalışma alanı bu hesapla doğrulanmamış. Güvenlik için eşitleme başlatılmadı.';const m=metaRead();m.lastError=message;m.lastAttemptAt=Date.now();m.syncState='blocked';metaWrite(m);return {status:'blocked',message};}
  const role=String(x.state.cfg.cloudMembershipRole||'owner');const canWrite=['owner','admin','treasurer'].includes(role);
- busy=true;let meta=metaRead();
+ busy=true;let meta=metaRead();meta.lastAttemptAt=Date.now();meta.lastError='';meta.syncState='running';metaWrite(meta);
  try{
   const token=session.access_token;
   await window.APPartmanCloud.linkLocalBuilding(x.buildingId,x.localNo);
@@ -7852,13 +7856,13 @@ async function syncNow(){
   const revision=await requestRpc('save_building_state',{p_building_id:x.buildingId,p_expected_revision:0,p_data:state,p_app_version:'3.3.1',p_schema_version:14,p_idempotency_key:key},token);
   const savedRevision=Number(revision);if(!Number.isFinite(savedRevision)||savedRevision<1)throw new Error('İlk bulut kayıt sürümü doğrulanamadı.');
   meta={...meta,revision:savedRevision,localHash:hashState(JSON.parse(localRaw)),uploadedDocIds:meta.uploadedDocIds||[],pendingIdempotencyKey:null,lastSyncAt:Date.now()};metaWrite(meta);
- }catch(e){meta.lastError=String(e?.message||e).slice(0,300);meta.lastAttemptAt=Date.now();metaWrite(meta);const msg=String(e?.message||e);if(msg!==lastNotice){lastNotice=msg;try{appToast('Senkronizasyon bekliyor: '+msg,null,null,5000);}catch(_){}}}
+ }catch(e){meta.lastError=String(e?.message||e).slice(0,500);meta.lastAttemptAt=Date.now();meta.syncState='error';metaWrite(meta);apLogError('Bulut senkronizasyonu',e);const msg=String(e?.message||e);if(msg!==lastNotice){lastNotice=msg;try{appToast('Senkronizasyon başarısız: '+msg,null,null,6500);}catch(_){}}return {status:'error',message:msg};}
  finally{busy=false;}
 }
 function queue(){if(timer)clearTimeout(timer);timer=setTimeout(syncNow,1500);}
 async function initialize(){if(initialized)return;initialized=true;const x=current();if(x.state?.cfg?.cloudSetupCompleted&&!x.state?.cfg?.cloudSetupPending)await syncNow();}
 window.addEventListener('online',queue);
-window.APPartmanSync={initialize,queue,syncNow,pauseReadOnly:()=>{if(timer){clearTimeout(timer);timer=null;}},getStatus:()=>metaRead()};
+window.APPartmanSync={initialize,queue,syncNow,pauseReadOnly:()=>{if(timer){clearTimeout(timer);timer=null;}},getStatus:()=>metaRead(),getContext:()=>{const x=current(),s=window.APPartmanCloud?.getSession?.();return {signedIn:!!s?.access_token,buildingId:x.buildingId||'',localNo:x.localNo||'',setupComplete:!!x.state?.cfg?.cloudSetupCompleted,pending:!!x.state?.cfg?.cloudSetupPending};}};
 setTimeout(initialize,1800);
 })();
 </script>
