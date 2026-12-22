@@ -3668,8 +3668,9 @@ function payCollectionCards(u,asOf,accFilter='Tümü'){
 }
 function paySelectDebt(id){payDebtId=id;paySelectedIds=paySelectedIds.includes(id)?paySelectedIds.filter(x=>x!==id):[...paySelectedIds,id];R()}
 function payToggleFee(id){const key='fee:'+id,was=paySelectedIds.includes(key);paySelectedIds=was?paySelectedIds.filter(x=>x!==key):[key];payFeePreviewDate=was?'':td();R()}
-function openTestResetConfirm(){const o=document.createElement('div');o.className='reset-modal-backdrop';o.innerHTML=`<div class="reset-modal" role="dialog" aria-modal="true"><div class="reset-modal-icon">!</div><h2>Yedek Almadan Sıfırla</h2><p>Bu işlem apartman kayıtlarını, tahsilatları, borç ve planları, belge bağlantılarını ve proje listesini siler. <b>Yedekler klasöründeki dosyalar, APPartman klasörü ve Android kalıcı klasör erişim izni korunur.</b> Belgeler, Makbuzlar, Kararlar ve Döküm klasörlerindeki uygulama dosyaları Android depolama servisi tarafından temizlenir. Kalıcı hata logları korunur. İşlem geri alınamaz.</p><label class="reset-check"><input id="testResetUnderstand" type="checkbox" onchange="document.getElementById('testResetButton').disabled=!this.checked"><span>Yedek almadan uygulama verilerinin ve belge dosyalarının silinmesini onaylıyorum.</span></label><div class="reset-modal-actions"><button type="button" onclick="this.closest('.reset-modal-backdrop').remove()">Vazgeç</button><button id="testResetButton" class="danger" type="button" disabled onclick="performTestResetNoBackup()">Uygulamayı Sıfırla</button></div></div>`;o.addEventListener('click',e=>{if(e.target===o)o.remove()});document.body.appendChild(o)}
+function openTestResetConfirm(){if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde veri silinemez.',null,null,3200);return;}const o=document.createElement('div');o.className='reset-modal-backdrop';o.innerHTML=`<div class="reset-modal" role="dialog" aria-modal="true"><div class="reset-modal-icon">!</div><h2>Yedek Almadan Sıfırla</h2><p>Bu işlem apartman kayıtlarını, tahsilatları, borç ve planları, belge bağlantılarını ve proje listesini siler. <b>Yedekler klasöründeki dosyalar, APPartman klasörü ve Android kalıcı klasör erişim izni korunur.</b> Belgeler, Makbuzlar, Kararlar ve Döküm klasörlerindeki uygulama dosyaları Android depolama servisi tarafından temizlenir. Kalıcı hata logları korunur. İşlem geri alınamaz.</p><label class="reset-check"><input id="testResetUnderstand" type="checkbox" onchange="document.getElementById('testResetButton').disabled=!this.checked"><span>Yedek almadan uygulama verilerinin ve belge dosyalarının silinmesini onaylıyorum.</span></label><div class="reset-modal-actions"><button type="button" onclick="this.closest('.reset-modal-backdrop').remove()">Vazgeç</button><button id="testResetButton" class="danger" type="button" disabled onclick="performTestResetNoBackup()">Uygulamayı Sıfırla</button></div></div>`;o.addEventListener('click',e=>{if(e.target===o)o.remove()});document.body.appendChild(o)}
 async function performTestResetNoBackup(){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde veri silinemez.',null,null,3200);return;}
  const b=document.getElementById('testResetButton');
  if(!b||b.disabled||b.dataset.running==='1')return;
  b.dataset.running='1';b.disabled=true;b.textContent='Dosyalar temizleniyor…';
@@ -6403,6 +6404,7 @@ async function performBackupRestore(){
 
 // Eski tam sayfa sıfırlama ekranı kaldırıldı; sıfırlama işlemi Yedek sayfasındaki onay penceresinden yürütülür.
 async function openResetConfirm(){
+ if(window.__AP_SYSTEM_ADMIN_READONLY){appToast('Salt okunur görünümde sıfırlama yapılamaz.',null,null,3200);return;}
  if(!await requireAndroidFileAccess())return;
  const overlay=document.createElement('div');overlay.className='reset-modal-backdrop';
  overlay.innerHTML=`<div class="reset-modal" role="dialog" aria-modal="true" aria-labelledby="resetConfirmTitle">
@@ -7496,6 +7498,8 @@ async function openMyBuildings(){
  host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true" aria-labelledby="ap33MbTitle"><div class="ap33-mb-head"><h2 id="ap33MbTitle">Yapılarım</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="cl()">Kapat</button></div><p class="ap33-mb-sub">'+(isAccount?'Hesabınıza bağlı yapılar.':'Bu cihazdaki çevrimdışı yapılar.')+'</p>'+rows+adminButton+'<button type="button" class="ap33-mb-action" '+(isAccount&&atLimit?'disabled':'')+' onclick="'+action+'">'+actionLabel+'</button><p class="ap33-mb-limit">Hesap başına en fazla 2 bulut yapı. System admin tüm yapıları salt okunur görüntüleyebilir.</p></section></div>';
 }
 async function openSystemAdminBuildings(){
+ if(!window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE)window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE=JSON.stringify(S);
+ else if(window.__AP_SYSTEM_ADMIN_READONLY){try{const original=JSON.parse(window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE);for(const k of Object.keys(S))delete S[k];Object.assign(S,original);}catch(e){apLogError('admin-original-restore',e);}}
  window.__AP_SYSTEM_ADMIN_READONLY=false;window.__AP_SYSTEM_ADMIN_SNAPSHOT=null;document.querySelector('.ap33-admin-readonly-banner')?.remove();
  const host=document.getElementById('sh');if(!host)return;
  host.innerHTML='<div class="ap33-mb-backdrop"><section class="ap33-mb-card"><h2>Tüm Yapılar · Salt Okunur</h2><p class="ap33-mb-sub">Yapı kayıtları yükleniyor…</p></section></div>';
