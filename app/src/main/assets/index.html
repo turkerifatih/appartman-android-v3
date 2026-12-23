@@ -6182,9 +6182,9 @@ const drawerItems=[
 function renderDrawer(){
  const d=$('#appDrawer');
  if(!d)return;
- const session=window.APPartmanCloud?.getSession?.(),signedIn=!!session?.access_token;
+ const session=window.APPartmanCloud?.getSession?.(),signedIn=!!session?.access_token&&!session.user?.is_anonymous;
  const authAction=signedIn?'':`<button type="button" class="drawer-link drawer-auth-action" onclick="drawerOpenAuth('login')"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Giriş Yap / Hesap Oluştur</span></button>`;
- d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${authAction}${drawerItems.filter(i=>i[2]!=='paylas').map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>${key==='iletisim'?'<button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>':''}`).join('')}</div>`;
+ d.innerHTML=`<div class="drawer-brand"><img class="drawer-app-logo" src="${APP_LOGO}" alt="APPartman – Sade · Düzenli · Kolay"></div>${S.cfg.managerName?'<div class="drawer-manager-name">'+esc(S.cfg.managerName)+'</div>':''}<div class="drawer-links">${authAction}${drawerItems.filter(i=>i[2]!=='paylas').map(([label,path,key])=>`<button type="button" class="drawer-link ${key==='reset'?'reset':''}" onclick="drawerChoose('${key}')"><svg viewBox="0 0 24 24">${path}</svg><span>${label}</span></button>${key==='iletisim'&&!session?.user?.is_anonymous?'<button type="button" class="drawer-link drawer-signout" onclick="drawerSignOut()"><svg viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3"/><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6"/></svg><span>Oturumu Kapat</span></button>':''}`).join('')}</div>`;
 }
 
 
@@ -6562,7 +6562,7 @@ async function drawerSignOut(){
  try{if(window.AppartmanBackup?.isAndroid){await window.AppartmanBackup.lockWorkspace();await window.AppartmanBackup.activateGuestWorkspace(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}await window.APPartmanCloud?.signOut?.();window.APPartmanWorkspace?.guest(window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001');}catch(e){console.warn('Yerel oturum kapatma uyarısı:',e);}
  location.reload();
 }
-function drawerOpenAuth(mode){closeDrawer();window.APPartmanShowAuth?.();if(mode==='signup')document.querySelector('.ap33-auth-backdrop [data-mode="signup"]')?.click();}
+function drawerOpenAuth(mode){closeDrawer();if(window.APPartmanCloud?.isAnonymous?.()){window.APPartmanCloud.upgradeGuest();return;}window.APPartmanShowAuth?.();if(mode==='signup')document.querySelector('.ap33-auth-backdrop [data-mode="signup"]')?.click();}
 function closeDrawer(){
  const d=$('#appDrawer'),b=$('#drawerBackdrop');
  if(!d||!b)return;
