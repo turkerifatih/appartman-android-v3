@@ -7850,7 +7850,7 @@ async function syncNow(){
    const remoteJson=canonical(remote.data||{});
    if(!Number.isFinite(remoteRevision)||remoteRevision<1)throw new Error('Bulut sürüm bilgisi geçersiz.');
    if(meta.revision==null){
-    if(Number(remote?.schema_version||0)>14)throw new Error('Buluttaki veri daha yeni bir sürümle kaydedilmiş. Lütfen uygulamayı güncelleyin.');if(!raw){await applyCloudState(remote.data||{},x.buildingId,token);const local=window.__APPartmanSerializeState?window.__APPartmanSerializeState(window.__APPartmanGetState()):JSON.stringify(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(local),uploadedDocIds:[]};metaWrite(meta);return;}
+    if(Number(remote?.schema_version||0)>14)throw new Error('Buluttaki veri daha yeni bir sürümle kaydedilmiş. Lütfen uygulamayı güncelleyin.');const st=window.__APPartmanGetState?.(),noRecords=!!st&&Object.entries(st).every(([k,v])=>k==='audit'||!Array.isArray(v)||!v.length);if(!raw||noRecords){await applyCloudState(remote.data||{},x.buildingId,token);const local=window.__APPartmanSerializeState?window.__APPartmanSerializeState(window.__APPartmanGetState()):JSON.stringify(window.__APPartmanGetState());meta={...meta,revision:remoteRevision,localHash:fingerprint(local),uploadedDocIds:[]};metaWrite(meta);return;}
     const localState=JSON.parse(raw);
     const localCanonical=canonical(localState);
     if(fingerprint(localCanonical)===fingerprint(remoteJson)){meta={...meta,revision:remoteRevision,localHash:fingerprint(localCanonical),uploadedDocIds:[]};metaWrite(meta);return;}
