@@ -51,7 +51,7 @@ check('Backup owner validation', backup.includes('backupUser.equals(identity.use
 check('Legacy folders not referenced for migration', !/renameTo\(.*legacy|copy.*filesDir.*legacy/i.test(workspace));
 check('Cleartext HTTP disabled', manifest.includes('android:usesCleartextTraffic="false"'));
 check('Scoped cache provider path', paths.includes('shared_v1/'));
-check('Manual address registration uses RPC v5', html.includes("rpc/register_building_v5"));
+check('Manual address registration uses RPC v6', html.includes("rpc/register_building_v6"));
 check('Cadde and Sokak are mutually exclusive', html.includes("Cadde veya Sokak alanlarından yalnızca birini doldurun.") && !html.includes("k:'avenue'"));
 check('Offline first-run setup starts without reload loop', html.includes('offlineSetupReady') && html.includes('window.__APPartmanStartLocalSetup'));
 check('Offline setup remains available on next launch', html.includes('cloudSetupPendingAuth&&S?.cfg?.buildingName&&S?.cfg?.managerName'));
