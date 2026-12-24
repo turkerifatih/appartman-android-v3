@@ -1,6 +1,26 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <!-- Opaque silhouette and transparent windows stay legible at status-bar size. -->
+    android:width="24dp" android:height="24dp"
+    android:viewportWidth="24" android:viewportHeight="24">
+    <!-- APPartman launcher emblem, reduced to a single status-bar alpha mask.
+         The terrace, corner, balconies and trees remain distinct without text. -->
     <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
-        android:pathData="M1,9 L15,1 L23,7 L23,9 L15,4 L1,12 Z M2,13 L14,6 L14,22 L10,22 L10,18 L7,18 L7,22 L2,22 Z M4,14 v2 h2 v-2 Z M8,12 v2 h2 v-2 Z M11,10 v2 h2 v-2 Z M11,14 v2 h2 v-2 Z M16,6 L22,10 L22,22 L16,22 Z M18,12 v2 h2 v-2 Z M18,16 v2 h2 v-2 Z"/>
+        android:pathData="
+        M0.5,8 L16.3,0.7 L23.5,8 V9.6 L16,3 L0.5,10 Z
+        M1,11 L15.5,4.6 V18.4 H4.4 Q4.2,15.6 1,15.6 Z
+        M3,11.6 L5.4,10.7 V12.5 L3,13.2 Z
+        M3,14.4 L5.4,13.8 V15.6 L3,15.9 Z
+        M7,9.9 L9.5,8.9 V10.9 L7,11.7 Z
+        M7,13 L9.5,12.3 V14.3 L7,14.7 Z
+        M7,16 L9.5,15.7 V17.3 L7,17.4 Z
+        M11,8.3 L14,7 V9.6 L11,10.5 Z
+        M11,11.9 L14,11.1 V13.6 L11,14 Z
+        M11,15.4 L14,15 V17.2 L11,17.3 Z
+        M17,5.5 L23,10.8 V15.6 Q19.9,15.6 19.6,18.4 H17 Z
+        M18.3,8.9 L19.7,10 V12 L18.3,11.2 Z
+        M18.3,12.8 L19.7,13.5 V15.6 L18.3,15.2 Z
+        M21,11.1 L22,11.9 V13.6 L21,13 Z
+        M5,19.5 H15.5 V21.2 H12 V19.6 H10 V21.3 H5 Z
+        M17,19.5 H19 V21 H17 Z
+        M1.3,21 Q-0.4,20.6 0.5,19 Q0.5,17 2,17 Q3.5,17 3.5,19 Q4.4,20.6 2.7,21 V22 H21.3 V21
+        Q19.6,20.6 20.5,19 Q20.5,17 22,17 Q23.5,17 23.5,19 Q24.4,20.6 22.7,21 V22 H23.5 V23.5 H0.5 V22 H1.3 Z" />
 </vector>

@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
-import android.widget.RemoteViews
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -66,17 +65,10 @@ internal class OperationNotifications(private val context: Context) {
             intent.putExtra("news", news)
         }
         val open = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        fun content(lines: Int) = RemoteViews(context.packageName, R.layout.notification_message).apply {
-            setTextViewText(R.id.notification_title, title)
-            setTextViewText(R.id.notification_body, message)
-            setInt(R.id.notification_body, "setMaxLines", lines)
-        }
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title).setContentText(message)
-            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
-            .setCustomContentView(content(1))
-            .setCustomBigContentView(content(8))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         return try {

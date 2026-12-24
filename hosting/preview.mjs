@@ -9,7 +9,6 @@ const site=read('public/index.html');
 const templates=read(root+'assets/index.html').split('window.APNews=(()=>{')[1].split('const targets=')[0];
 const messages=[...templates.matchAll(/\['([^']+)','([^']+)','([^']+)','([^']+)'\]/g)].map(m=>m.slice(1,4));
 if(messages.length!==8)throw Error('Duyuru şablonlarını kontrol edin');
-const logo=readFileSync(resolve(here,root+'res/drawable-nodpi/notification_building.png')).toString('base64');
 const icon=read(root+'res/drawable/ic_notification.xml').match(/pathData="([^"]+)"/)[1];
 const mail=(name,example)=>{
   const html=read('../supabase/templates/'+name+'.html');
@@ -38,7 +37,6 @@ const extra=`</div>
 <div class="badge">Android · Örnek görünüm</div>
 <div class="sample">
 <div class="by"><svg aria-hidden="true" viewBox="0 0 24 24" style="stroke:none;fill:currentColor"><path fill-rule="evenodd" d="${icon}"/></svg> APPartman · Şimdi</div>
-<img src="data:image/png;base64,${logo}" alt="APPartman">
 <b id="titleText"></b><div id="bodyText"></div>
 </div>
 <small>Bildirim düzeni telefon modeline ve Android sürümüne göre değişebilir.</small>
@@ -80,11 +78,10 @@ button[aria-pressed=true]{background:#684793;border-color:#ae90d6}
 .draft label{display:block;margin-top:15px;font-size:14px;color:var(--hint)}
 .draft select,.draft input,.draft textarea{display:block;width:100%;color:white;font-size:16px;margin-top:6px;resize:vertical}
 .sample{background:#e4ebf8;color:#192134;border-radius:26px;padding:20px 22px;line-height:1.35;overflow-wrap:anywhere;display:flow-root;margin:14px 0 12px}
-.sample img{float:left;width:60px;background:#17263e;border-radius:8px;margin:0 10px 4px 0}
 .sample b{display:block;margin-bottom:5px}
 #bodyText{white-space:pre-line}
 .by{font-size:13px;display:flex;gap:6px;align-items:center;margin-bottom:14px;color:#495775}
-.by svg{width:18px;height:18px}
+.sample .by svg{width:24px;height:24px;padding:5px;box-sizing:content-box;color:white;background:#132846;border-radius:10px}
 @media(max-width:650px){#tabs{display:grid;grid-template-columns:1fr 1fr}button{padding:10px 2px;font-size:13px}#compose{grid-template-columns:1fr;gap:25px;margin-top:22px}#demo small{font-size:12px;display:block}.mail td{overflow-wrap:anywhere}}`;
 writeFileSync(resolve(here,'APPartman-onizleme.html'),site
 .replace('</style>',style+'</style>').replace('<body>','<body>'+intro)

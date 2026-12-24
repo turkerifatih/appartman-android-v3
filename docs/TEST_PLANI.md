@@ -47,6 +47,6 @@ Gerçek cihaz testleri yapılmadan bu kaynak paketi üretim sürümü olarak kab
 - İkisini birleştir seçeneğini onaylayın. Her iki cihazda da başlangıca göre 5 TL artış ve her hareketten tek kayıt olmalı. Tekrar eşitleme revizyonu artırmamalı.
 - Ayrı bir denemede aynı hareketi iki farklı şekilde düzenleyin. Birleştirme sunulmamalı. Her sürüm seçimini ayrı ayrı deneyin. Yedekler klasöründeki çakışma kopyasında değiştirilen sürümü ve belgelerini kontrol edin. Klasör izni yoksa veya karşılaştırma sırasında yeni kayıt girilirse değişiklik uygulanmamalı.
 
-## Sonraki bildirim düzenlemesi
+## Bildirim simgesi kontrolü
 
-- [ ] Soldaki genel bina simgesini aynı ölçüde APPartman logosuyla değiştirin. Android küçük simgesinin tek renkli saydam maskesini, logonun küçük boyutta okunabilirliğini ve açılır bildirimde ikinci kez görünmemesini gerçek cihazda kontrol edin.
+- [ ] Android bildirim çubuğunda APPartman bina amblemini kontrol edin. Yerel test ve FCM bildirimi hem kapalı hem genişletilmiş görünümde tek simge göstermeli. Uzun metin, bildirimden açılan hedef ve farklı Android temalarını kontrol edin.

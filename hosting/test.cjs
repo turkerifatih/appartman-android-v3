@@ -46,6 +46,9 @@ for(const [html,isDemo] of [[site,false],[preview,true]]){
    await pic('mail'+i);
   }
   await p.locator('#tabs button').last().click();
+  assert.equal(await p.locator('.sample svg').count(),1);
+  assert.equal(await p.locator('.sample img').count(),0);
+  assert.equal(await p.locator('.sample svg path').evaluate(el=>el.getBBox().width>21),true);
   for(let k=0;k<8;k++){
    await p.selectOption('#choice',String(k));
    assert.equal(await p.inputValue('#subject'),await p.innerText('#titleText'));
