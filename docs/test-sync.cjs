@@ -7,7 +7,10 @@ function device(fresh=false){
  const events={},kv={},timers=new Set(),files=new Map();
  const ws={userId:'a',authenticated:true,localBuildingNo:'YAPI-0001',buildingId:bid};
  const state={cfg:{cloudBuildingId:bid,cloudSetupCompleted:true,cloudMembershipRole:'owner',...(fresh?{}:{localBuildingUuid:bid,buildingName:'Test'})},units:[],tx:[]};
- const c={crypto,TextEncoder,atob,Blob,Response,TypeError,console,navigator:{onLine:true},appToast(){},
+ const c={document:{hidden:false,body:{dataset:{}},querySelector:()=>c.editing,
+   addEventListener:(e,fn)=>events[e]=fn},tab:'ozet',drawerOpen:false,
+  setInterval:(fn,ms)=>{c.tick=fn;c.interval=ms},checks:0,loads:0,renders:0,
+  __APPartmanRender:()=>c.renders++,crypto,TextEncoder,atob,Blob,Response,TypeError,console,navigator:{onLine:true},appToast(){},
   apWGet:k=>kv[k],apWSet:(k,v)=>kv[k]=v,APPartmanBuild:{versionName:'3.4.0'},APPartmanWorkspace:{current:ws},
   APPartmanCloud:{url:'https://mock',linkLocalBuilding:async()=>{},getMemberships:async()=>[{building_id:bid,role:c.role}],refreshSession:async()=>({access_token:'test',user:{id:'a'}})},
   role:'owner',__APPartmanGetState:()=>state,__APPartmanSerializeState:JSON.stringify,__APPartmanExternalizeDocuments:async()=>{},
@@ -21,7 +24,13 @@ function device(fresh=false){
     if(o.method==='POST'){docs.set(id,o.body);return new Response('{}')}
     return docs.has(id)?new Response(docs.get(id)):new Response('',{status:404});
    }
-   if(url.endsWith('load_building_state'))return Response.json(row?[row]:[]);
+   if(url.endsWith('load_building_state?select=revision')){
+    c.checks++;assert.equal(JSON.parse(o.body).p_building_id,bid);
+    return Response.json(row?[{revision:row.revision}]:[]);
+   }
+   if(url.endsWith('load_building_state')){
+    c.loads++;c.onLoad?.();return Response.json(row?[row]:[]);
+   }
    const p=JSON.parse(o.body);
    assert.equal(p.p_app_version,'3.4.0');assert.equal(p.p_schema_version,14);
    keys.push(p.p_idempotency_key);
@@ -90,5 +99,41 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  restarted.state.tx.push({type:'gelir',a:1});await ok(restarted);await ok(first);
  assert.equal(uploads,5);assert.equal(first.state.decisions.length,0);
  console.log('PASS restart, absent/empty lists in both directions, real decisions and retry integrity');
+ row=null;uploads=0;
+ const phone=device(),other=device(true);
+ phone.state.tx=[{type:'gelir',a:11}];
+ await phone.c.APPartmanSync.initialize();await ok(other);
+ other.c.navigator.onLine=false;other.state.tx.push({type:'gelir',a:4});
+ await fail(other,/Çevrim/);other.c.navigator.onLine=true;other.events.online();await other.flush();
+ assert.equal(uploads,2);assert.equal(phone.state.tx.length,1);
+ assert.equal(typeof phone.c.tick,'function','visible home screen must check for remote changes');
+ const ctx=phone.c;
+ assert(ctx.interval>=15000&&ctx.interval<=30000);
+ ctx.document.hidden=true;await ctx.tick();ctx.document.hidden=false;
+ ctx.editing=true;await ctx.tick();phone.events.visibilitychange();phone.events.focus();
+ assert.equal(phone.timers.size,0);ctx.editing=false;
+ ctx.navigator.onLine=false;await ctx.tick();ctx.navigator.onLine=true;
+ ctx.tab='ayar';await ctx.tick();ctx.tab='ozet';
+ ctx.__AP_SYSTEM_ADMIN_READONLY=true;await ctx.tick();ctx.__AP_SYSTEM_ADMIN_READONLY=false;
+ assert.equal(ctx.checks,0);
+ ctx.onLoad=()=>{ctx.editing=true};
+ await ctx.tick();assert.equal(phone.state.tx.length,1,'never interrupt an opened form');
+ ctx.onLoad=null;ctx.editing=false;
+ await Promise.all([ctx.tick(),ctx.tick()]);
+ assert.equal(ctx.checks,2);assert.equal(ctx.renders,1);
+ assert.equal(phone.state.tx.reduce((sum,t)=>sum+t.a,0),15);
+ const loads=ctx.loads;await ctx.tick();assert.equal(ctx.loads,loads);
+ assert.equal(uploads,2);assert.equal(phone.timers.size,0);
+ other.state.tx.push({type:'gelir',a:1});await ok(other);
+ phone.events.visibilitychange();phone.events.focus();assert.equal(phone.timers.size,1);
+ await phone.flush();assert.equal(phone.state.tx.length,3);assert.equal(uploads,3);
+ phone.state.tx.push({type:'gelir',a:2});other.state.tx.push({type:'gelir',a:3});await ok(other);
+ await ctx.tick();const afterConflict=ctx.checks;
+ assert.match(ctx.APPartmanSync.getStatus().lastError,/Çakışma/);
+ await ctx.tick();assert.equal(ctx.checks,afterConflict);
+ assert.equal(phone.state.tx.at(-1).a,2);assert.equal(row.data.tx.at(-1).a,3);
+ assert.equal(uploads,4);
+ console.log('PASS conflicting edits stay separate, no repeated automatic conflict checks');
+ console.log('PASS idle home 11→15, revision-only check, draft guard, resume and no duplicate upload');
  console.log('PASS sync: two clients, no-op/loop, schema, projects, documents, authorization, conflicts, offline/retry, edits in flight');
 })().catch(e=>{console.error(e);process.exitCode=1});

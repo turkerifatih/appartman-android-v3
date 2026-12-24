@@ -10,6 +10,13 @@ const userId='11111111-1111-4111-8111-111111111111';
 async function test(browser,mode){
  const p=await browser.newPage({viewport:{width:360,height:640},hasTouch:true});
  p.setDefaultTimeout(4000);
+ if(mode==='account')await p.addInitScript(()=>{
+  const interval=window.setInterval;
+  window.setInterval=(fn,ms,...args)=>{
+   if(fn.name==='checkHomeRevision'){window.tickHome=fn;return 1;}
+   return interval(fn,ms,...args);
+  };
+ });
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
  let user,building,cloud,recipient=false,proof=false,online=mode!=='offline',attempts=0;
@@ -37,7 +44,8 @@ async function test(browser,mode){
     json=building=req.postDataJSON().p_building_id;
     if(mode==='offline'&&++attempts===1)return r.abort();
    }
-   else if(url.pathname.endsWith('/load_building_state'))json=cloud?[cloud]:[];
+   else if(url.pathname.endsWith('/load_building_state'))json=cloud?
+    [url.searchParams.get('select')==='revision'?{revision:cloud.revision}:cloud]:[];
    else if(url.pathname.endsWith('/token'))json={access_token:'verified',user};
    else if(url.pathname.endsWith('/manage_building_transfer')){
     const params=req.postDataJSON();
@@ -277,6 +285,27 @@ async function test(browser,mode){
   await p.waitForFunction(()=>window.__APPartmanGetState?.().cfg.managerName==='Deneme',null,{timeout:8000}).catch(async e=>{console.log(await p.evaluate(()=>window.APPartmanSync.getStatus()));throw e;});
   assert.equal(await id(),uuid);
   console.log('PASS transfer consent, sync, password, copy, share, cancel, recipient setup and cloud restore');
+  await p.waitForFunction(()=>APPartmanSync.getStatus().syncState==='success');
+  await p.evaluate(()=>APPartmanSync.initialize());
+  await p.waitForTimeout(1800);
+  const expectedRevision=++cloud.revision;
+  cloud.data.cfg.buildingName='Test Apartmanı';
+  cloud.data.cfg.openingBalanceSet=true;
+  cloud.data.tx=[{id:'opening',type:'gelir',a:11,d:'2026-12-24'},{id:'online',type:'gelir',a:4,d:'2026-12-25'}];
+  await p.evaluate(()=>window.tickHome());
+  assert.equal(await p.locator('#buildingNameDisplay').textContent(),'Test Apartmanı');
+  const balance=p.locator('.balance .value').first();
+  assert.match(await balance.textContent(),/15,00/);
+  await p.evaluate(()=>txForm('gelir'));
+  await p.fill('#sh [name=desc]','Yarım kalan işlem');
+  cloud.revision++;cloud.data.tx.push({id:'next',type:'gelir',a:1,d:'2026-12-25'});
+  await p.evaluate(()=>window.tickHome());
+  assert.equal(await p.inputValue('#sh [name=desc]'),'Yarım kalan işlem');
+  assert.match(await balance.textContent(),/15,00/);
+  await p.evaluate(()=>{cl();return window.tickHome()});
+  assert.match(await balance.textContent(),/16,00/);
+  assert.equal(cloud.revision,expectedRevision+1);
+  console.log('PASS home refresh, building identity and open payment draft');
   await p.close();return;
  }
  await menu();await p.evaluate(()=>closeDrawer());

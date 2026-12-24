@@ -3439,7 +3439,7 @@ window.__APPartmanSerializeState=state=>{
 
 const save=(options={})=>{if(window.__AP_SYSTEM_ADMIN_READONLY){if(window.__AP_SYSTEM_ADMIN_SNAPSHOT){try{const restored=JSON.parse(window.__AP_SYSTEM_ADMIN_SNAPSHOT);for(const k of Object.keys(S))delete S[k];Object.assign(S,restored);}catch(e){apLogError('admin-readonly-restore',e);}}appToast('Bu yapı salt okunur görüntüleniyor. Herhangi bir değişiklik kaydedilemez.',null,null,3200);return false;}if(window.__APPartmanRecoveryPending){showBackupMessage('Veri kurtarma tamamlanmadan kayıt yapılamaz. Önce yedekten geri dönün.','error');return false;}const dateStatus=apDeviceDateStatus(false);if(!window.__AP_TEST_DATE&&dateStatus.blocked&&apFinancialSnapshotChanged()){appAlert(apDateGuardMessage(dateStatus)+' Mali kayıt değişikliği kaydedilmedi.');setTimeout(()=>location.reload(),0);return false;}try{apWSet('apt',window.__APPartmanSerializeState?window.__APPartmanSerializeState(S):JSON.stringify(S));window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);if(!options?.fromSync)window.APPartmanSync?.queue?.();return true}catch(e){try{appAlert((e&&e.message&&e.message.includes('Belge önce dosya deposuna aktarılmalı'))?'Belge dosya deposuna aktarılmadan kayıt yapılamadı. Lütfen işlemi yeniden deneyin.':'Kayıt yapılamadı. Cihaz depolama alanı dolu olabilir. Önce yedek alıp kullanılmayan belgeleri temizleyin.','Depolama hatası')}catch(_){apLogError('catch#2',_)}return false}};
 // TEST 16.0.1: Kayıt fonksiyonu sistem tanılaması tarafından da erişilebilir.
-window.save=save;window.__APPartmanGetState=()=>S;window.__APPartmanRender=()=>R();window.__APPartmanCreateBlankBuildingState=(localNo)=>{const previous=S||{},oldCfg=previous.cfg||{};S=migrateState({units:[],pays:[],tx:[],cfg:{theme:oldCfg.theme||'Koyu',ac:oldCfg.ac||'Mavi',buildingName:'',buildingAddress:'',managerName:'',managerPhone:'',managerEmail:'',cloudSetupPending:true,cloudSetupPendingAuth:false,cloudSetupCompleted:false,cloudMemberships:Array.isArray(oldCfg.cloudMemberships)?oldCfg.cloudMemberships:[],localBuildingNo:String(localNo||'')}});S.debtArchive=[];S.plans=[];S.cfg.autoDebtEnabled=false;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);refreshBuildingIdentity();R();return true;};
+window.save=save;window.__APPartmanGetState=()=>S;window.__APPartmanRender=()=>{refreshBuildingIdentity();R();};window.__APPartmanCreateBlankBuildingState=(localNo)=>{const previous=S||{},oldCfg=previous.cfg||{};S=migrateState({units:[],pays:[],tx:[],cfg:{theme:oldCfg.theme||'Koyu',ac:oldCfg.ac||'Mavi',buildingName:'',buildingAddress:'',managerName:'',managerPhone:'',managerEmail:'',cloudSetupPending:true,cloudSetupPendingAuth:false,cloudSetupCompleted:false,cloudMemberships:Array.isArray(oldCfg.cloudMemberships)?oldCfg.cloudMemberships:[],localBuildingNo:String(localNo||'')}});S.debtArchive=[];S.plans=[];S.cfg.autoDebtEnabled=false;window.__AP_FINANCIAL_SNAPSHOT=apFinancialFingerprint(S);refreshBuildingIdentity();R();return true;};
  if(window.__APPartmanRecoveryPending)setTimeout(showDataRecoveryPrompt,0);
 // Yalnızca uygulama çalışırken sonuçlanan gerçek işlemler bildirilir.
 function notifyOperation(event){
@@ -9255,7 +9255,7 @@ let rerun=false,retries=0;
 function queue(){
  clearTimeout(timer);
  if(busy){rerun=true;return;}
- timer=setTimeout(syncNow,1500);
+ timer=setTimeout(()=>{timer=null;return syncNow();},1500);
 }
 async function syncNow(options={}){
  if(window.__AP_SYSTEM_ADMIN_READONLY)return {status:'readonly',message:'Salt okunur görünüm.'};
@@ -9263,11 +9263,12 @@ async function syncNow(options={}){
  const x=current(),bid=x.buildingId,full=options.full===true;
  if(!x.state?.cfg?.cloudSetupCompleted||x.state.cfg.cloudSetupPending||!bid||!x.localNo||!x.ws?.authenticated||
     x.ws.buildingId!==bid||window.__APPartmanRecoveryPending)return {status:'blocked',message:'Önce yapı ve hesap bağlantısını tamamlayın.'};
- clearTimeout(timer);busy=true;
+ clearTimeout(timer);timer=null;busy=true;
  const meta=metaRead();
  const write=()=>{assertWorkspace(x);metaWrite(meta);};
  try{
-  Object.assign(meta,{lastAttemptAt:Date.now(),syncState:'running',lastError:''});write();
+  const passive=options.passive===true;
+  if(!passive){Object.assign(meta,{lastAttemptAt:Date.now(),syncState:'running',lastError:''});write();}
   if(navigator.onLine===false)throw new Error('Çevrimdışısınız. Yerel kayıtlar korunuyor.');
   if(window.APPartmanEmail&&!await window.APPartmanEmail.ensureMail())throw new Error('Devam etmek için e-postanızı doğrulayın.');
   const cloud=window.APPartmanCloud,session=await cloud.refreshSession(),token=session?.access_token;
@@ -9284,6 +9285,7 @@ async function syncNow(options={}){
   await cloud.linkLocalBuilding(bid,x.localNo);
   if(full&&role!=='owner')throw new Error('Bu işlem için yetkiniz yok.');
   const remote=await rpcRow(bid,token),rr=rowRevision(remote),base=Number(meta.revision||0);
+  if(passive&&(rr<=base||!homeIdle()||rerun))return {status:'deferred'};
   if(remote&&[remote.data.cfg.localBuildingUuid,remote.data.cfg.cloudBuildingId].some(id=>id&&id!==bid))
    throw new Error('Buluttaki yapı kimliği uyuşmuyor.');
   assertWorkspace(x);
@@ -9302,7 +9304,10 @@ async function syncNow(options={}){
   const empty=!base&&!snap.cfg.localBuildingUuid&&!snap.cfg.buildingName&&!snap.cfg.openingBalanceSet&&
    !Object.entries(snap).some(([k,v])=>k!=='audit'&&Array.isArray(v)&&v.length);
   if(rr>base&&rh!==lh&&!acknowledged){
-   if(!empty&&(!base||!previous))throw new Error('Çakışma: Cihazda ve bulutta farklı değişiklikler var. Her iki kayıt korundu.');
+   if(!empty&&(!base||!previous)){
+    meta.conflictRevision=rr;
+    throw new Error('Çakışma: Cihazda ve bulutta farklı değişiklikler var. Her iki kayıt korundu.');
+   }
    const incoming=JSON.parse(JSON.stringify(remote.data));
    if(incoming.projects!=null&&!Array.isArray(incoming.projects))throw new Error('Proje verisi geçersiz.');
    await documents(incoming,x,token,'pull',meta,full);
@@ -9312,6 +9317,7 @@ async function syncNow(options={}){
    for(const field of deviceFields)delete incoming.cfg[field];
    for(const field of deviceFields)if(field in snap.cfg)incoming.cfg[field]=snap.cfg[field];
    Object.assign(incoming.cfg,{localBuildingUuid:bid,cloudBuildingId:bid,cloudMembershipRole:role,cloudSetupCompleted:true,cloudSetupPending:false});
+   if(passive&&(!homeIdle()||rerun))return {status:'deferred'};
    const before={...x.state},oldProjects=apWGet(projectsKey);
    try{
     apWSet(projectsKey,JSON.stringify(projects));
@@ -9326,6 +9332,7 @@ async function syncNow(options={}){
    window.__APPartmanRender?.();
    if(full)throw new Error('Yeni bulut verileri alındı. Kontrol edip devri tekrar başlatın.');
   }else if(rh!==lh){
+   if(passive)return {status:'deferred'};
    if(!['owner','admin','treasurer'].includes(role))throw new Error('Yapı salt okunur. Yerel değişiklikler gönderilmedi.');
    if(!rr&&!snap.cfg.localBuildingUuid)throw new Error('Bu yapı için bulut kaydı bulunamadı.');
    await documents(data,x,token,'push',meta,full);unchanged();
@@ -9344,20 +9351,62 @@ async function syncNow(options={}){
    if(rowRevision(verified)!==revision||await hash(verified.data)!==lh)throw new Error('Son bulut sürümü doğrulanamadı.');
    unchanged();
   }
+  delete meta.conflictRevision;
+  if(passive)meta.lastAttemptAt=Date.now();
   Object.assign(meta,{revision,localHash,hashVersion:2,pending:null,pendingIdempotencyKey:null,lastSyncAt:Date.now(),syncState:'success',lastError:''});
   write();retries=0;lastNotice='';
   return {status:'success',revision,buildingId:bid,hash:localHash};
  }catch(e){
   const message=String(e?.message||e).slice(0,500);
-  try{meta.syncState='error';meta.lastError=message;write();}catch(_){}
-  if(navigator.onLine!==false&&e instanceof TypeError&&retries<3)timer=setTimeout(syncNow,3000*2**retries++);
+  try{meta.syncState='error';meta.lastError=message;meta.lastAttemptAt=Date.now();write();}catch(_){}
+  if(!options.passive&&navigator.onLine!==false&&e instanceof TypeError&&retries<3)timer=setTimeout(syncNow,3000*2**retries++);
   if(message!==lastNotice){lastNotice=message;appToast('Eşitleme: '+message,null,null,4800);}
   return {status:'error',message};
  }finally{busy=false;if(rerun){rerun=false;queue();}}
 }
 async function initialize(){if(initialized)return;initialized=true;const x=current();if(x.state?.cfg?.cloudSetupCompleted&&!x.state?.cfg?.cloudSetupPending)await syncNow();}
 window.addEventListener('online',()=>{retries=0;queue();});
-window.addEventListener('focus',()=>{if(initialized&&!busy&&navigator.onLine!==false)queue();});
+// Android WebView can resume without a window focus event. Both events
+// share the same debounce so a single resume only queues one sync.
+function resumeSync(){
+ if(!initialized||busy||document.hidden||navigator.onLine===false)return;
+ if(tab==='ozet'&&!homeIdle())return;
+ queue();
+}
+window.addEventListener('focus',resumeSync);
+document.addEventListener('visibilitychange',resumeSync);
+function homeIdle(){
+ return initialized&&!document.hidden&&navigator.onLine!==false&&tab==='ozet'&&!drawerOpen&&
+  !window.__AP_SYSTEM_ADMIN_READONLY&&!window.__APPartmanRecoveryPending&&
+  !document.body.dataset.onboarding&&!document.body.dataset.emailLocked&&
+  !document.querySelector('#sh > *,dialog[open],.welcome-backdrop,.ap-login');
+}
+// An already visible phone gets no lifecycle event when another phone uploads.
+// Request only the revision. Full pulls still use the normal membership,
+// conflict, document and workspace checks. Never upload from this timer.
+let checking=false;
+async function checkHomeRevision(){
+ if(checking||busy||timer||!homeIdle())return;
+ const x=current(),meta=metaRead(),base=Number(meta.revision);
+ if(meta.conflictRevision||meta.pending)return;
+ if(!x.ws?.authenticated||!x.buildingId||x.ws.buildingId!==x.buildingId||
+    !x.state?.cfg?.cloudSetupCompleted||x.state.cfg.cloudSetupPending||!(base>0))return;
+ checking=true;
+ try{
+  const s=await window.APPartmanCloud.refreshSession();
+  if(!s?.access_token||s.user?.id!==x.ws.userId||busy||timer||!homeIdle())return;
+  assertWorkspace(x);
+  const rows=await requestRpc('load_building_state?select=revision',{p_building_id:x.buildingId},s.access_token);
+  if(busy||timer||!homeIdle()||!(Number(rows?.[0]?.revision)>base))return;
+  assertWorkspace(x);
+  const latest=metaRead();
+  if(!latest.conflictRevision&&!latest.pending&&Number(latest.revision)===base)await syncNow({passive:true});
+ }catch(error){
+  // Leave all local edits and their retry timer intact until the next check.
+  console.warn('Bulut sürümü kontrol edilemedi',error.message);
+ }finally{checking=false;}
+}
+setInterval(checkHomeRevision,20000);
 window.APPartmanSync={initialize,queue,syncNow,currentHash:()=>hash(snapshot()),pauseReadOnly:()=>{if(timer){clearTimeout(timer);timer=null;}},getStatus:()=>metaRead(),getContext:()=>{const x=current(),s=window.APPartmanCloud?.getSession?.();return {signedIn:!!s?.access_token,buildingId:x.buildingId||'',localNo:x.localNo||'',setupComplete:!!x.state?.cfg?.cloudSetupCompleted,pending:!!x.state?.cfg?.cloudSetupPending};}};
 setTimeout(initialize,1800);
 })();
