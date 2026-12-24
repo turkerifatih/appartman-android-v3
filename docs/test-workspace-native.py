@@ -4,6 +4,7 @@ import tempfile, subprocess, os
 src=Path("app/src/main/java/com/appartman/app/WorkspaceManager.kt").read_text()
 code=src[src.index("class WorkspaceManager"):src.index("    /** AES-256")]+src[src.index("    private fun identityKey"):]
 storage=Path("app/src/main/java/com/appartman/app/BackupManager.kt").read_text()
+grant_check=storage[storage.index("    fun hasTreeUri()"):storage.index("    private fun treeUri()")]
 storage=storage[storage.index("    fun backupDisplayPath"):storage.index("    private fun folder(")] + next(line for line in storage.splitlines() if line.startswith("    private fun digest("))
 with tempfile.TemporaryDirectory() as td:
     p=Path(td)/'Test.kt'
@@ -38,13 +39,18 @@ class DocumentFile(val uri:File){
  fun createFile(mime:String,name:String)=File(uri,name).takeIf{it.createNewFile()}?.let(::DocumentFile)
  fun delete()=uri.delete()
 }
+data class Grant(val uri:File, val isReadPermission:Boolean, val isWritePermission:Boolean)
 object FakeResolver {
+ val persistedUriPermissions=mutableListOf<Grant>()
  fun getType(uri:File):String?=null
  fun openInputStream(uri:File)=uri.inputStream()
  fun openOutputStream(uri:File,mode:String)=uri.outputStream()
 }
 class PublicFolders(val context:Context,val workspaces:WorkspaceManager,val folder:File){
  val prefs=Prefs()
+ var savedTree:File?=null
+ fun treeUri()=savedTree
+'''+grant_check+'''
  fun root()=DocumentFile(folder)
  fun workspace()=workspaces.current()
  fun legacyHash(id:String)=digest(id)
@@ -63,6 +69,17 @@ fun main(){
  check(w.publicDirectory(guest.identity)==b)
  val fresh=File("APPartman").apply{mkdir()}
  val d=PublicFolders(c,w,fresh)
+ check(!d.hasTreeUri())
+ d.savedTree=fresh
+ val permissions=c.contentResolver.persistedUriPermissions
+ permissions.add(Grant(File("other"),true,true))
+ permissions.add(Grant(fresh,true,false))
+ check(!d.hasTreeUri())
+ permissions.add(Grant(fresh,true,true))
+ check(d.hasTreeUri())
+ permissions.clear()
+ check(!d.hasTreeUri())
+ println("PASS missing, wrong, read-only, valid and revoked folder grants")
  d.ensureAppFolders()
  check(fresh.list()!!.toList()==listOf(b))
  check(d.backupDisplayPath()=="Telefon/APPartman/$b/Yedekler")

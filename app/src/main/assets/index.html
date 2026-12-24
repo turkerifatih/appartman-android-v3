@@ -3983,17 +3983,38 @@ function txForm(t0){
    <div class="tx-file-heading">Gider belgesi <small>İsteğe bağlı · PDF veya fotoğraf</small></div>
    <label class="file-pick tx-file-pick" for="txFile">＋ Dosya seç</label>
    <input id="txFile" type="file" accept="application/pdf,image/*">
-   <div class="file-picked-note" id="txFileName">Henüz dosya seçilmedi</div>
+   <div class="file-picked-note" id="txFileName" role="status">Henüz dosya seçilmedi</div>
+   <button type="button" id="txFileRemove" hidden style="background:transparent;border:0;color:#dac0fc;padding:9px">Belgeyi kaldır</button>
   </div>`:''}
   <div class="tx-actions"><button class="b" id="txSave">Kaydet</button><button class="b" type="button" onclick="cl()">Vazgeç</button></div>
  </div>`;
- let picked=null;
- const fileInput=$('#txFile');
+ const fileInput=$('#txFile'),saveButton=$('#txSave'),removeFile=$('#txFileRemove');
+ const workspace=window.APPartmanWorkspace?.current?.workspace;
+ const stillHere=()=>saveButton.isConnected&&workspace===window.APPartmanWorkspace?.current?.workspace;
  if(fileInput){
-  fileInput.onchange=()=>{picked=fileInput.files&&fileInput.files[0]?fileInput.files[0]:null;$('#txFileName').textContent=picked?picked.name:'Henüz dosya seçilmedi'};
+  const note=$('#txFileName');
+  fileInput.onchange=()=>{
+   const file=fileInput.files[0];
+   note.textContent=file?file.name:'Henüz dosya seçilmedi';
+   removeFile.hidden=!file;
+  };
+  removeFile.onclick=()=>{fileInput.value='';fileInput.onchange();};
+  fileInput.onclick=async event=>{
+   const backup=window.AppartmanBackup;
+   if(!backup?.isAndroid)return;
+   try{
+    if(backup.hasBackupFolderAccess?.())return;
+    event.preventDefault();
+    if(!await requireAndroidFileAccess()||!stillHere())return;
+    if(!backup.hasBackupFolderAccess?.())throw new Error('Klasör erişimi doğrulanamadı.');
+    if(!fileInput.files.length)note.textContent='İzin verildi. Seçici açılmazsa Dosya seç alanına tekrar dokunun.';
+    fileInput.click();
+   }catch(error){event.preventDefault();if(stillHere())appAlert(error?.message||'Dosya erişimi alınamadı.');}
+  };
  }
- $('#txSave').onclick=()=>{
-   if(!requireOpeningBalance())return;
+ saveButton.onclick=async()=>{
+   if(saveButton.disabled||!stillHere()||!requireOpeningBalance())return;
+   const picked=fileInput?.files[0];
    const val=k=>$('#sh [name="'+k+'"]').value;
    const amount=parseStrictAmount(val('a'));
    if(amount===null){appAlert('Geçerli ve sıfırdan büyük bir tutar girin.');return}
@@ -4002,27 +4023,42 @@ function txForm(t0){
    if(picked && (!(/^application\/pdf$/.test(picked.type)||/^image\//.test(picked.type))||picked.size>1.5*1024*1024)){
      appAlert('Yalnızca 1,5 MB altında PDF veya görsel yükleyebilirsiniz.');return;
    }
-   let reader=null;
-   const commit=async()=>{
+   saveButton.disabled=true;
+   if(fileInput){fileInput.disabled=true;removeFile.disabled=true;}
+   try{
      if(picked){
+       // Permission may have been revoked while the document picker was open.
+       if(!await requireAndroidFileAccess()||!stillHere())return;
+       const data=await new Promise((resolve,reject)=>{
+        const reader=new FileReader();
+        reader.onerror=reader.onabort=()=>reject(new Error('Belge okunamadı. Dosyayı yeniden seçin.'));
+        reader.onload=()=>resolve(reader.result);
+        reader.readAsDataURL(picked);
+       });
+       if(!stillHere())return;
+       if(!picked.size||!apIsDataUrl(data))throw new Error('Belge boş veya okunamıyor.');
        const year=(record.d||td()).slice(0,4);
        record.docNo=txDocNo(type,year);
        record.docName=record.docNo;
        record.docMime=picked.type||'application/octet-stream';
        record.docSize=picked.size;
-       record.docData=reader.result;
+       record.docData=data;
        await window.__APPartmanExternalizeDocuments(record);
+       if(!stillHere())return;
+       if(!record.docDataRef)throw new Error('Belge kaydedilemedi.');
      }
      S.tx.push(record);
-     if(save()===false){S.tx=S.tx.filter(x=>x!==record);appAlert('Kayıt saklanamadı. Lütfen yeniden deneyin.');return}
-     cl();R();
-   };
-   if(picked){
-     reader=new FileReader();
-     reader.onerror=()=>appAlert('Belge okunamadı. Lütfen dosyayı yeniden seçin.');
-     reader.onload=commit;
-     reader.readAsDataURL(picked);
-   }else commit();
+     if(save()===false)throw new Error('Kayıt saklanamadı. Lütfen yeniden deneyin.');
+   }catch(error){
+     if(S.tx.includes(record))S.tx=S.tx.filter(x=>x!==record);
+     apLogError('tx-save',error);
+     if(stillHere())appAlert((error?.message||'Kayıt tamamlanamadı.')+(picked?' Formdaki bilgiler korundu. Tekrar deneyin veya belgeyi kaldırıp kaydedin.':''),type==='gider'?'Gider kaydedilemedi':'Gelir kaydedilemedi');
+     return;
+   }finally{
+     saveButton.disabled=false;
+     if(fileInput){fileInput.disabled=false;removeFile.disabled=false;}
+   }
+   cl();R();
  };
 }
 async function txOpenDoc(t){

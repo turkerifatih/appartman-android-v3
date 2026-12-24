@@ -19,7 +19,13 @@ class BackupManager(
     private val prefs = context.getSharedPreferences("appartman_storage_permissions_v1", Context.MODE_PRIVATE)
 
     fun setTreeUri(uri: Uri) { prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply() }
-    fun hasTreeUri(): Boolean = treeUri() != null
+    fun hasTreeUri(): Boolean {
+        val uri = treeUri() ?: return false
+        // A saved folder can outlive its Android Storage Access Framework grant.
+        return context.contentResolver.persistedUriPermissions.any {
+            it.uri == uri && it.isReadPermission && it.isWritePermission
+        }
+    }
     private fun treeUri(): Uri? = prefs.getString(KEY_TREE_URI, null)?.let(Uri::parse)
 
     private fun workspace() = workspaces.current()
