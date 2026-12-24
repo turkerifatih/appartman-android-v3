@@ -67,5 +67,28 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  a.c.AppartmanBridge={revokeLocalAccess:(u,b)=>{revoked=u==='a'&&b===bid}};
  a.c.role=null;await fail(a,/erişiminiz/);assert.ok(revoked);
  a.ws.userId='other';await fail(a,/Oturum/);
+ // Reopen a device with an empty list left by an older Files screen.
+ row=null;uploads=0;
+ const first=device(),second=device(true);
+ first.state.tx.push({type:'gider',a:3});
+ await ok(first);await ok(second);
+ second.state.decisions=[];
+ const restarted=device(true);
+ Object.assign(restarted.state,structuredClone(second.state));
+ Object.assign(restarted.kv,second.kv);
+ await ok(restarted,{full:true});await ok(restarted);
+ assert.equal(uploads,1);assert(!('decisions' in row.data));
+ restarted.state.tx.push({type:'gelir',a:10});
+ drop='before';await fail(restarted,/lost/);await ok(restarted);
+ assert.equal(keys.at(-1),keys.at(-2));assert.equal(uploads,2);
+ await ok(first);assert.equal(first.state.tx.length,2);
+ delete first.state.decisions;await ok(first,{full:true});assert.equal(uploads,2);
+ first.state.decisions=[{id:'decision',title:'Bakım'}];
+ await ok(first);await ok(restarted);assert.equal(uploads,3);
+ assert.equal(restarted.state.decisions[0].title,'Bakım');
+ restarted.state.decisions=[];drop=true;await fail(restarted,/lost/);
+ restarted.state.tx.push({type:'gelir',a:1});await ok(restarted);await ok(first);
+ assert.equal(uploads,5);assert.equal(first.state.decisions.length,0);
+ console.log('PASS restart, absent/empty lists in both directions, real decisions and retry integrity');
  console.log('PASS sync: two clients, no-op/loop, schema, projects, documents, authorization, conflicts, offline/retry, edits in flight');
 })().catch(e=>{console.error(e);process.exitCode=1});

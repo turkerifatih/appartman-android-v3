@@ -5523,7 +5523,6 @@ let fileSearch='',decisionMode='list',activeDecisionId='';
 let fileFilters={gelir:false,gider:false,karar:false};
 window.addEventListener('pageshow',()=>{fileFilters={gelir:false,gider:false,karar:false};if(tab==='dosya')R();});
 let decisionPickedFiles=[];
-function ensureDecisionStore(){S.decisions=S.decisions||[];}
 function fileDate(d){return d?new Date(d+'T12:00:00').toLocaleDateString('tr-TR'):'—'}
 function fileTxRows(){
  const enabled=Object.keys(fileFilters).filter(k=>fileFilters[k]);
@@ -5560,7 +5559,6 @@ function toggleFileFilter(kind){
  fileFilters[kind]=!fileFilters[kind];decisionMode='list';R();
 }
 function vDosyalar(){
- ensureDecisionStore();
  if(decisionMode==='new')return `<section class="page-view files-page"><h1>Dosyalar</h1>${decisionForm()}</section>`;
  const enabled=Object.keys(fileFilters).filter(k=>fileFilters[k]);
  const showAll=!enabled.length;
@@ -5589,7 +5587,6 @@ function decisionDocs(d){
  return d.data?[{name:d.fileName||'Karar belgesi',mime:d.mimeType||'application/octet-stream',data:d.data}]:[];
 }
 function nextDecisionDocNo(year){
- ensureDecisionStore();
  return nextPermanentDocNo('KRD',year,(S.decisions||[]).flatMap(d=>decisionDocs(d)));
 }
 function numberDecisionDocs(d,docs){
@@ -5637,12 +5634,15 @@ function addDecision(){
  if(files.some(f=>!(/^application\/pdf$/.test(f.type)||/^image\//.test(f.type)))){appAlert('Yalnızca PDF veya fotoğraf yükleyebilirsiniz.');return}
  if(files.some(f=>f.size>1.5*1024*1024)){appAlert('Her dosya için 1,5 MB sınırı vardır.');return}
  readDecisionFiles(files,async docs=>{
-  ensureDecisionStore();
   const item={id:uidn(),no:$('#decNo').value.trim(),kind:$('#decKind').value,date:$('#decDate').value||td(),title,docs:[],createdAt:Date.now()};
   item.docs=numberDecisionDocs(item,docs);
   try{await window.__APPartmanExternalizeDocuments(item);}catch(error){appAlert('Karar belgeleri dosya deposuna aktarılamadı: '+(error.message||'Depolama hatası'));return;}
-  S.decisions.push(item);
-  if(save()===false){S.decisions.pop();appAlert('Kayıt saklanamadı. Lütfen yeniden deneyin.');return}
+  const previous=S.decisions;
+  S.decisions=[...(previous||[]),item];
+  if(save()===false){
+   if(previous===undefined)delete S.decisions;else S.decisions=previous;
+   appAlert('Kayıt saklanamadı. Lütfen yeniden deneyin.');return;
+  }
   decisionMode='list';R();
  });
 }
@@ -9179,7 +9179,18 @@ async function digest(bytes){
  const h=await crypto.subtle.digest('SHA-256',bytes);
  return Array.from(new Uint8Array(h),b=>b.toString(16).padStart(2,'0')).join('');
 }
-const hash=data=>digest(new TextEncoder().encode(canonical(shared(data))));
+// Older clients added an empty list just by opening Files. Compare the two
+// representations equally without rewriting stored records or upload bodies.
+const emptyDecisions=data=>Array.isArray(data.decisions)&&data.decisions.length===0;
+async function hash(data,legacy=false){
+ const comparable=shared(data);
+ if(!legacy&&emptyDecisions(comparable))delete comparable.decisions;
+ return digest(new TextEncoder().encode(canonical(comparable)));
+}
+async function matchesStoredHash(expected,data,normalized){
+ if(!expected)return false;
+ return expected===normalized||(emptyDecisions(data)&&expected===await hash(data,true));
+}
 function assertWorkspace(x){
  const now=current();
  if(window.__AP_SYSTEM_ADMIN_READONLY||now.state!==x.state||now.buildingId!==x.buildingId||
@@ -9285,8 +9296,8 @@ async function syncNow(options={}){
   if(rr<base)throw new Error('Bulut sürümü geriye gitti. Kayıtlar korunuyor.');
   let revision=rr,localHash=lh;
   // Lost response: the server may already hold our last upload while newer edits wait locally.
-  const acknowledged=meta.pending?.hash===rh&&meta.pending.expected+1===rr;
-  const previous=meta.hashVersion===2?meta.localHash===lh:
+  const acknowledged=meta.pending&&meta.pending.expected+1===rr&&await matchesStoredHash(meta.pending.hash,remote.data,rh);
+  const previous=meta.hashVersion===2?await matchesStoredHash(meta.localHash,snap,lh):
    !snap.projects.length&&[fingerprint(canonical(JSON.parse(serialize(x.state)))),fingerprint(serialize(x.state))].includes(meta.localHash);
   const empty=!base&&!snap.cfg.localBuildingUuid&&!snap.cfg.buildingName&&!snap.cfg.openingBalanceSet&&
    !Object.entries(snap).some(([k,v])=>k!=='audit'&&Array.isArray(v)&&v.length);
@@ -9318,7 +9329,10 @@ async function syncNow(options={}){
    if(!['owner','admin','treasurer'].includes(role))throw new Error('Yapı salt okunur. Yerel değişiklikler gönderilmedi.');
    if(!rr&&!snap.cfg.localBuildingUuid)throw new Error('Bu yapı için bulut kaydı bulunamadı.');
    await documents(data,x,token,'push',meta,full);unchanged();
-   if(meta.pending?.hash!==lh||meta.pending.expected!==rr)meta.pending={key:crypto.randomUUID(),hash:lh,expected:rr};
+   // A retry key is tied to the exact request body, including empty lists.
+   const requestHash=emptyDecisions(data)?await hash(data,true):lh;
+   if(meta.pending?.hash!==requestHash||meta.pending.expected!==rr)meta.pending={key:crypto.randomUUID(),hash:requestHash,expected:rr};
+   unchanged();
    write();
    const result=await requestRpc('save_building_state',{p_building_id:bid,p_expected_revision:rr,p_data:data,
     p_app_version:window.APPartmanBuild.versionName,p_schema_version:SCHEMA,p_idempotency_key:meta.pending.key},token);
