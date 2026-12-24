@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0c1527">
+<title>APPartman · Yardım Merkezi</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--line:#364760;--hint:#c0ccdf;--lilac:#ddc6ff;--mint:#87e6cf}
+body{margin:0;min-height:100vh;color:#f7f8ff;background:radial-gradient(ellipse at 82% 10%,#202947 0,transparent 58%),#0b1425;font:16px/1.55 system-ui,sans-serif}
+header,main,footer{width:min(1030px,91%);margin:auto}
+header,footer,.brand,.option,.badge,summary{display:flex;align-items:center}
+header,footer{justify-content:space-between;color:var(--hint);gap:12px}
+header{padding:24px 0;border-bottom:1px solid var(--line);font-size:14px}
+.brand{gap:9px;font-size:23px;font-weight:800;color:var(--lilac);letter-spacing:-1px}
+svg{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.brand svg{color:white;width:31px;height:31px}
+main{display:grid;grid-template-columns:40fr 53fr;gap:7%;padding:clamp(45px,9vh,105px) 0;align-items:start}
+h1,h2,p,ol{margin:0}h1{letter-spacing:-.045em;line-height:1.1;font-size:clamp(29px,3.45vw,42px);margin:6px 0 36px}
+h1 span{color:var(--lilac);display:block}
+nav{display:grid;gap:12px}
+input[type=radio]{position:absolute;width:1px;height:1px;opacity:0}
+.option{cursor:pointer;gap:15px;padding:18px 19px;border-radius:19px;border:1px solid var(--line);background:#19283e;color:var(--hint);font-weight:600}
+.option:after{content:"";margin-left:auto;width:7px;height:7px;border:solid currentColor;border-width:2px 2px 0 0;transform:rotate(45deg)}
+.option:hover{border-color:#a295bc}
+input:checked+.option{background:linear-gradient(110deg,#543c78,#382e56);border-color:#b093d9;color:white}
+input:focus-visible+.option,summary:focus-visible{outline:3px solid var(--mint);outline-offset:3px}
+article{border-radius:30px;border:1px solid #40516b;background:linear-gradient(145deg,#22364e,#17253c 82%);box-shadow:0 20px 60px #04091855;padding:clamp(23px,3vw,40px);min-width:0}
+article:not(:first-child),main:has(#password:checked,#notice:checked) article:first-child{display:none}
+main:has(#password:checked) #reset,main:has(#notice:checked) #notifications{display:block}
+.badge{gap:9px;color:var(--mint);font-size:14px;font-weight:650}
+.badge svg{width:20px;height:20px}
+h2{line-height:1.23;letter-spacing:-.035em;font-size:clamp(24px,2.6vw,31px);margin:14px 0 23px}
+ol{list-style:none;counter-reset:steps;padding:0;display:grid;gap:19px}
+li{counter-increment:steps;position:relative;padding:2px 0 2px 44px;color:#d6deec}
+li:before{content:counter(steps);position:absolute;left:0;top:0;width:30px;line-height:30px;border-radius:50%;text-align:center;color:var(--lilac);background:#3d385e;font-size:15px;font-weight:bold}
+strong{font-weight:650;color:white}
+details{border-top:1px solid #40516b;margin-top:26px;padding-top:19px}
+summary{color:var(--lilac);font-weight:600;cursor:pointer;justify-content:space-between;gap:8px}
+summary::-webkit-details-marker{display:none}summary:after{content:'+';font-size:22px;line-height:1}details[open] summary:after{content:'−'}
+details p{margin-top:10px;font-size:15px;color:var(--hint)}
+footer{border-top:1px solid var(--line);padding:20px 0 28px;font-size:13px}
+footer span{display:flex;align-items:center;gap:7px}
+footer svg{width:17px;height:17px;color:var(--mint)}
+@media(max-width:760px){
+header,main,footer{max-width:520px}
+header{padding:16px 0;font-size:13px}.brand{font-size:20px}.brand svg{width:26px;height:26px}
+main{display:block;padding:24px 0}h1{font-size:31px;margin:0 0 22px}
+nav{grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:16px}
+.option{flex-direction:column;text-align:center;justify-content:center;font-size:13px;line-height:1.28;padding:12px 3px;gap:7px;border-radius:15px}
+.option:after{display:none}.option span{max-width:9ch}
+article{border-radius:23px;padding:22px 18px;font-size:15px}
+h2{margin:11px 0 20px}ol{gap:15px}li{padding-left:37px}
+li:before{width:26px;line-height:26px;font-size:14px}
+footer{flex-direction:column;text-align:center;gap:8px}footer span{order:-1}
+}
+</style>
+</head>
+<body>
+<header><div class="brand"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="m2 8 13-6 7 5M3 10v11h18V9M15 5v16M6 11h1m3-2h1m-5 6h1m3-2h1m7-3v1m0 3v1M9 21v-4h2v4"/></svg>APP·artman</div>Yardım Merkezi</header>
+<main>
+<div>
+<h1>Size nasıl <span>yardımcı olabiliriz?</span></h1>
+<nav aria-label="Yardım konusu">
+<input type="radio" name="help" id="email" aria-controls="verify" checked>
+<label class="option" for="email"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="4"/><path d="m3 6 9 7 9-7"/></svg><span>E-posta doğrulama</span></label>
+<input type="radio" name="help" id="password" aria-controls="reset">
+<label class="option" for="password"><svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="12" rx="3"/><path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2"/></svg><span>Şifre yenileme</span></label>
+<input type="radio" name="help" id="notice" aria-controls="notifications">
+<label class="option" for="notice"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 9a7 7 0 1 1 14 0c0 5 2 6 2 8H3c0-2 2-3 2-8m5 11a2.5 2.5 0 0 0 4 0"/></svg><span>Bildirimler</span></label>
+</nav>
+</div>
+<div aria-live="polite">
+<article id="verify">
+<div class="badge"><svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>İlk 7 gün içinde</div>
+<h2>E-postanızı nasıl doğrularsınız?</h2>
+<ol>
+<li>APPartman’da <strong>Ayarlar → Sistem Ayarları</strong> bölümüne gidin.</li>
+<li><strong>Hesap Güvenliği</strong> altında <strong>E-postamı Doğrula</strong> seçeneğine, ardından <strong>Kod Gönder</strong> düğmesine dokunun.</li>
+<li>E-postanıza gelen kodu uygulamaya girin ve <strong>Doğrula</strong> düğmesine dokunun.</li>
+</ol>
+<details><summary>Kod yerine bağlantı mı geldi?</summary><p>Bağlantıyı açmadan kopyalayın. APPartman’daki <strong>Doğrulama kodu</strong> alanına yapıştırın. Süresi dolmuşsa yeni bir kod isteyin.</p></details>
+</article>
+<article id="reset">
+<div class="badge">Hesap güvenliği</div>
+<h2>Şifrenizi nasıl yenilersiniz?</h2>
+<ol>
+<li>Giriş ekranında <strong>Şifremi Unuttum</strong> seçeneğine dokunun.</li>
+<li>Kayıtlı e-posta adresinizi yazın ve <strong>Kod Gönder</strong> düğmesine dokunun.</li>
+<li>Uygulamaya dönüp kodu girin. En az 8 karakterli yeni şifrenizi iki kez yazıp <strong>Şifreyi Yenile</strong> düğmesine dokunun.</li>
+</ol>
+<details><summary>E-posta gelmedi mi?</summary><p>Adresinizi ve gereksiz posta klasörünü kontrol edin. Birden fazla kod istediyseniz en son geleni kullanın. Yalnızca bağlantı geldiyse açmadan kopyalayıp uygulamadaki kod alanına yapıştırın.</p></details>
+</article>
+<article id="notifications">
+<div class="badge">Android</div>
+<h2>Bildirimleri nasıl denersiniz?</h2>
+<ol>
+<li>Telefonunuzda <strong>Ayarlar → Uygulamalar → APPartman → Bildirimler</strong> bölümünden bildirimlere izin verin.</li>
+<li>APPartman’da <strong>Ayarlar → Sistem Ayarları → Bildirimler</strong> bölümüne gidin.</li>
+<li><strong>Bildirim Gönder ve Test Et</strong> düğmesine dokunun. İzin istenirse onaylayın ve tekrar deneyin.</li>
+</ol>
+<details><summary>Deneme bildirimi neyi kontrol eder?</summary><p>Bu deneme yalnızca telefonunuzun bildirim gösterebildiğini kontrol eder. Uzaktan gönderilen duyurular için internet bağlantısı gerekir.</p></details>
+</article>
+</div>
+</main>
+<footer>APPartman · Sade · Düzenli · Kolay<span><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2 3 6v5q0 7 9 11 9-4 9-11V6Z M8 12l3 3 5-6"/></svg>Şifrenizi ve kodlarınızı kimseyle paylaşmayın.</span></footer>
+</body>
+</html>

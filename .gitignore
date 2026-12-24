@@ -22,3 +22,7 @@ secrets.properties
 # Local signing material
 *.p12
 *.pass
+
+# Local Firebase Android test client and generated values
+**/google-services.json
+/app/src/fcmTest/local/

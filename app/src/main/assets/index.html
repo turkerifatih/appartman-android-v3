@@ -8335,6 +8335,7 @@ function addPrivacyNotice(before){
  <h3>Hangi bilgileri neden kullanıyoruz?</h3>
  <p>APPartman, apartman ve site yönetimini yürütmenize yardımcı olur. Yapı adı, adresi ve yapı kimliği, kayıtları doğru binayla eşleştirmek için kullanılır. Yönetici bilgileri makbuz ve raporlarda yer alabilir.</p>
  <p>Hesap açtığınızda e-posta adresiniz oturumunuzu doğrulamak için kullanılır. Cihaz ve oturum kimlikleri, kayıtlarınıza erişimi yönetmeye ve değişiklikleri eşitlemeye yardımcı olur.</p>
+ <p>Uzaktan bildirim destekli Android sürümünde Google Firebase, uygulama kurulumuna bir kimlik verir. Bildirimlere izin verirseniz bu kimlik Supabase’deki oturumunuzla eşleştirilir. Firebase üzerinden bildirim sinyali iletilir. Duyurunun içeriği yetki kontrolünden sonra Supabase’den alınır. Android ayarlarından bildirimleri kapatabilirsiniz.</p>
  <h3>Girdiğiniz kayıtlar</h3>
  <p>Daire ve sakin bilgileri, borçlar, ödemeler, kararlar ve eklediğiniz belgeler, aidat takibi, muhasebe ve raporlama için işlenir. Lütfen yalnızca yönetim için gerekli ve kaydetmeye yetkili olduğunuz bilgileri girin.</p>
  <h3>Misafir olarak giriş yaptığınızda</h3>
@@ -8610,8 +8611,40 @@ window.APNews=(()=>{
   tile('send','Yeni bildirim','Şablon seç veya kendi metnini yaz',()=>compose({audience:'self',action:'none'}));
   tile('time','Planlananlar','Gönderim saatini gör veya iptal et',()=>historyList(true));
   tile('bell','Gönderim geçmişi','Alıcı, cihaz ve okunma bilgileri',()=>historyList(false));
+  tile('bell','Bu telefonda FCM denemesi','Yalnızca bu cihazın uzaktan bildirim bağlantısını kontrol et',pushTest);
   tile('test','Deneme bildirimi','Sadece kendi hesabına gönder',()=>compose({audience:'self',title:'Bildirim denemesi',body:'Bu bildirimi yalnızca siz görüyorsunuz.',action:'none'}));
   q('output').before(hint('Uygulama açıkken duyurular düzenli kontrol edilir. Arka planda Android’in pil ve bağlantı ayarları teslimi geciktirebilir. İzin kapalıysa mesaj gelen kutusunda kalır.'));
+ }
+ async function pushTest(){
+  page('FCM denemesi',center);
+  const current=q('article');
+  const info=document.createElement('section');
+  info.innerHTML='<h3>Yalnızca bu telefon</h3><p>Bu deneme başka bir cihaza gönderilmez. Duyuru ve mali kayıt oluşturmaz.</p>';
+  q('output').before(info);
+  const result=hint('Cihaz bağlantısı kontrol ediliyor…');result.setAttribute('role','status');info.append(result);
+  const states={queued:'Gönderim sırası bekleniyor.',accepted:'Firebase isteği kabul etti. Telefonun onayı bekleniyor.',received:'Bu telefon deneme sinyalini aldı.',configuration:'Firebase gönderim yetkisini kontrol edin.',failed:'Deneme sonuçlanmadı. Bağlantınızı ve bildirim iznini kontrol edin.'};
+  let busy=false,timer,request=null,until=0;
+  const send=button('Bu telefona gönder',()=>load(true));
+  const again=button('Durumu yenile',()=>load(false),'minor');
+  send.disabled=true;
+  async function load(start){
+   if(busy||!current.isConnected||!box.open)return;
+   busy=true;send.disabled=true;again.disabled=true;clearTimeout(timer);
+   try{
+    if(start){request=request||crypto.randomUUID();until=Date.now()+60000;}
+    const data=await rpc('admin_push_probe',{p_request:start?request:null});
+    if(!current.isConnected||!box.open)return;
+    if(start)request=null;
+    const wait=data.ready&&['queued','accepted'].includes(data.state);
+    const label=data.ready?(states[data.state]||'Bu telefon uzaktan bildirim denemesine hazır.'):'Cihaz kaydı bekleniyor. Bildirim iznini ve internet bağlantısını kontrol edin. Bir dakika sonra durumu yenileyin.';
+    result.textContent=label+(data.ready&&data.time?' · '+date(data.time):'');
+    send.disabled=!data.ready||!!(data.time&&Date.now()-Date.parse(data.time)<30000);
+    if(wait&&Date.now()<until)timer=setTimeout(()=>run(()=>load(false)),3500);
+    q('output').textContent='';
+   }finally{busy=false;again.disabled=false;}
+  }
+  check();
+  await load(false);
  }
  function hint(text){const el=document.createElement('p');el.textContent=text;return el;}
  const options=(list,v)=>Object.entries(list).map(([k,l])=>'<option value="'+k+'" '+(v===k?'selected':'')+'>'+esc(l)+'</option>').join('');

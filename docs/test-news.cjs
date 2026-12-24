@@ -22,6 +22,11 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
     json=rows.filter(r=>!r.planned&&!r.cancelled);
     json.forEach(x=>{if(x.id===p_open)x.opened='now';});
    }
+   if(action==='admin_push_probe'){
+    assert.ok(admin);const {p_request}=req.postDataJSON();
+    if(p_request){assert.match(p_request,/^[0-9a-f-]{36}$/);calls.push('probe');}
+    json={ready:true,state:p_request?'accepted':calls.includes('probe')?'received':null};
+   }
    if(action==='admin_news'){
     assert.ok(admin);const {p_cmd,p_data}=req.postDataJSON();calls.push(p_cmd);
     if(p_cmd==='reach')json={count:1,devices:1,snapshot:'check'};
@@ -52,7 +57,12 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
  await shot('panel');
  const dialog=p.locator('#apNews'),click=t=>dialog.getByText(t,{exact:false}).first().click();
  const back=()=>p.evaluate(()=>window.__appBack());
- await click('Bildirim Merkezi');await shot('center');await click('Yeni bildirim');
+ await click('Bildirim Merkezi');await shot('center');
+ await click('Bu telefonda FCM denemesi');await dialog.getByText('Bu telefon uzaktan', {exact:false}).waitFor();
+ await click('Bu telefona gönder');await dialog.getByText('Firebase isteği kabul',{exact:false}).waitFor();
+ await click('Durumu yenile');await dialog.getByText('Bu telefon deneme sinyalini aldı.',{exact:true}).waitFor();
+ assert.equal(calls.filter(x=>x==='probe').length,1);assert.equal(rows.length,0);await shot('fcm');
+ await back();await click('Yeni bildirim');
  const form=dialog.locator('form');
  assert.equal(await dialog.locator('#nt option').count(),9);
  await p.selectOption('#nt','2');

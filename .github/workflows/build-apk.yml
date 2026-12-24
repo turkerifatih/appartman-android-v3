@@ -57,8 +57,25 @@ jobs:
       - name: Run APPartman static integration audit
         run: node docs/test-ap33-static-audit.js
 
-      - name: Build debug APK
-        run: gradle --no-daemon assembleDebug
+      - name: Set up Node.js for FCM checks
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Validate FCM client and server boundaries
+        env:
+          ANDROID_CLIENT: ${{ secrets.AP_GSERVICES_ANDROID_TEST }}
+        run: |
+          umask 077
+          test -n "$ANDROID_CLIENT" || { echo "AP_GSERVICES_ANDROID_TEST is missing"; exit 1; }
+          printf '%s' "$ANDROID_CLIENT" > app/src/fcmTest/google-services.json
+          unset ANDROID_CLIENT
+          node app/src/fcmTest/prepare.mjs
+          node docs/test-fcm-config.mjs
+          node docs/test-fcm-worker.mjs
+
+      - name: Build FCM debug APK
+        run: gradle --no-daemon -PapFcmTest=true assembleDebug
 
       - name: Upload TEST APK
         uses: actions/upload-artifact@v4

@@ -14,14 +14,18 @@ import java.net.URL
 import java.util.UUID
 import java.util.concurrent.Executors
 
-class NewsJob : JobService() {
+open class NewsJob : JobService() {
     @Volatile private var running: JobParameters? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
         running = params
         NewsClient.queue.execute {
             if (running === params) {
-                runCatching { NewsClient.check(applicationContext) }
+                runCatching {
+                    val probe = params.extras.getString("probe")
+                    if (probe == null) NewsClient.check(applicationContext)
+                    else NewsClient.receiveProbe(applicationContext, probe)
+                }
                 if (running === params) jobFinished(params, false)
             }
         }
@@ -41,7 +45,18 @@ internal object NewsClient {
     private val gate = Any()
     private var generation = 0
 
+    private fun detach(sid: String, key: String) {
+        runCatching { rpc("news_push_detach", JSONObject().put("p_sid",sid).put("p_secret",key)) }
+    }
+
     fun clear(c: Context) = synchronized(gate) {
+        val p = prefs(c)
+        val sid = p.getString("sid", null)
+        val key = p.getString("key", null)
+        if (sid != null && key != null) queue.execute { detach(sid, key) }
+        c.getSystemService(JobScheduler::class.java)?.cancel(34002)
+        c.getSystemService(JobScheduler::class.java)?.cancel(34003)
+        c.getSystemService(android.app.NotificationManager::class.java)?.cancel(344)
         generation++
         prefs(c).edit().clear().apply()
         c.getSystemService(JobScheduler::class.java)?.cancel(JOB)
@@ -63,14 +78,35 @@ internal object NewsClient {
                 val notices = OperationNotifications(c)
                 val enabled = notices.enabled()
                 val secret = p.getString("key", null) ?: (UUID.randomUUID().toString()+UUID.randomUUID()).replace("-", "")
-                if (System.currentTimeMillis() - p.getLong("time", 0L) !in 0L..3600000L ||
-                    enabled != p.getBoolean("enabled", false) || !p.contains("key")) {
+                val refresh = System.currentTimeMillis() - p.getLong("time", 0L) !in 0L..3600000L ||
+                    enabled != p.getBoolean("enabled", false) || !p.contains("key")
+                if (refresh) {
                     val data = JSONObject().put("p_version", 34000).put("p_enabled", enabled).put("p_secret", secret)
                     kotlin.check(rpc("news_subscribe", data, token).trim('"') == sid)
                     synchronized(gate) {
-                        if (ticket != generation) return@execute
+                        if (ticket != generation) {
+                            queue.execute { detach(sid,secret) }
+                            return@execute
+                        }
                         p.edit().putString("sid", sid).putString("key", secret)
                             .putLong("time", System.currentTimeMillis()).putBoolean("enabled", enabled).apply()
+                    }
+                }
+                // Registration may finish after login or rotate while this account is active.
+                // A failed push binding must never block the existing inbox.
+                val fid = if (enabled) c.getSharedPreferences("ap_fcm_test", Context.MODE_PRIVATE).getString("fid", null) else null
+                if (refresh || fid != p.getString("bound", null)) {
+                    runCatching {
+                        if (fid != null) {
+                            val args = JSONObject().put("p_secret",secret).put("p_fid",fid)
+                            kotlin.check(rpc("news_push_bind",args,token) == "true")
+                        } else if (p.contains("bound")) {
+                            rpc("news_push_detach",JSONObject().put("p_sid",sid).put("p_secret",secret))
+                        }
+                        synchronized(gate) {
+                            if (ticket == generation) p.edit().putString("bound",fid).apply()
+                            else queue.execute { detach(sid,secret) }
+                        }
                     }
                 }
                 synchronized(gate) {
@@ -83,6 +119,20 @@ internal object NewsClient {
                     }
                 }
                 check(c)
+            }
+        }
+    }
+
+    fun receiveProbe(c: Context, probe: String) {
+        val p = prefs(c)
+        val key = p.getString("key",null) ?: return
+        val sid = p.getString("sid",null) ?: return
+        val args = JSONObject().put("p_sid",sid).put("p_secret",key).put("p_probe",probe)
+        if (rpc("news_probe_received",args) != "true") return
+        synchronized(gate) {
+            if (key == p.getString("key",null) && sid == p.getString("sid",null)) {
+                OperationNotifications(c).postMessage("APPartman · FCM denemesi",
+                    "Bu telefona uzaktan deneme bildirimi ulaştı.",344)
             }
         }
     }
