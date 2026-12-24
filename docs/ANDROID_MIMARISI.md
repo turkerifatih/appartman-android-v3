@@ -1,4 +1,4 @@
-# APPartman 3.3.0 – Android mimarisi
+# APPartman 3.4.0 – Android mimarisi
 
 ## Çalışma alanı ilkeleri
 - Uygulama açılışında native çalışma alanı kilitli başlar.
@@ -29,7 +29,7 @@
 
 ## Dosya yerleşimi
 - Özel uygulama dosyaları `filesDir/workspaces_v1` altında kullanıcı+bina veya misafir kimliğine göre ayrılır.
-- SAF ile dışa aktarılan dosyalar, seçilen kök altında `Hesaplar` veya `Misafir` dizinlerine ayrılır.
+- SAF çıktıları seçilen kökte hesap özeti veya `Misafir` dizini altında yerel YAPI numarasına göre ayrılır. Misafir hesabı kalıcı hale geldiğinde aynı cihaz dosyaları ve Keystore anahtarı yalnızca doğrulanan yapı sahibine bağlanır.
 - Uygulama içi özel belgeler ve yedekler Keystore anahtarıyla şifrelenir. SAF dışa aktarımları şifreli değildir.
 - Paylaşım önbelleği çalışma alanı bazında ayrılır ve hesap değişiminde temizlenmeye çalışılır.
 
@@ -37,3 +37,9 @@
 - JavaScript'ten gelen kullanıcı UUID'si yetkilendirme kanıtı kabul edilmez; native doğrulama kimliği Supabase Auth yanıtından alır ve JS aday kimliğiyle karşılaştırır.
 - Ağ kesintisi/5xx durumları oturumu veya veriyi silmez. Çevrimdışı geri dönüş yalnızca daha önce native doğrulanmış aynı kullanıcı+bina ve aynı access-token özetiyle mümkündür.
 - Yedek sahipliği geri yüklemenin son kayıt sınırında yeniden kontrol edilir.
+
+## Test sürümünün imzası
+
+3.4.0 test paketi `com.appartman.app.v3test` kimliğini kullanır. GitHub Actions geçici hata ayıklama sertifikasıyla paket üretir. Cihaza gönderilecek kopyayı aynı kalıcı test anahtarıyla imzalayın. Anahtarı, parolayı ve APK çıktısını depoya eklemeyin.
+
+Kalıcı test sertifikasının SHA-256 parmak izi `42:6E:70:30:4F:15:AD:B6:53:71:46:4D:7E:D9:80:32:07:57:10:B0:AC:10:5A:B6:8D:66:4D:CD:AC:E4:7A:F2`

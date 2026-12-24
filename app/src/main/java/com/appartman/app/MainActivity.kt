@@ -31,6 +31,27 @@ class MainActivity : ComponentActivity() {
     private var pendingFolderCallback: String? = null
     private var fileChooserCallback: ValueCallback<Array<Uri>>? = null
 
+    private val notifications by lazy { OperationNotifications(this) }
+    private val pendingEvents = linkedSetOf<String>()
+    private val permissionRequest = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) pendingEvents.forEach(notifications::post)
+        pendingEvents.clear()
+    }
+
+    internal fun operationEvent(event: String) {
+        if (!notifications.needsPermission()) {
+            notifications.post(event)
+            return
+        }
+        if (pendingEvents.isNotEmpty()) { pendingEvents.add(event); return }
+        val prefs = getSharedPreferences("operation_notifications", MODE_PRIVATE)
+        if (!prefs.getBoolean("asked", false) && !isFinishing && !isDestroyed) {
+            pendingEvents.add(event)
+            prefs.edit().putBoolean("asked", true).apply()
+            permissionRequest.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
     private val folderPicker = registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         val callback = pendingFolderCallback
         pendingFolderCallback = null
@@ -51,6 +72,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        notifications.createChannel()
         WindowCompat.setDecorFitsSystemWindows(window, true)
         // 3.3.0: Uygulama açılışında hiçbir eski/ortak çalışma alanı otomatik etkinleştirilmez.
         val installationPrefs = getSharedPreferences("appartman_installation_v1", MODE_PRIVATE)
@@ -173,6 +195,7 @@ class MainActivity : ComponentActivity() {
                 openSavedDocument:(folder,n,t,m)=>call('openSavedDocument',folder,n,t,m),
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
+                shareTransferCode:t=>call('shareTransferCode',t),
                 copyText:t=>call('copyText',t),
                 saveSvgPdfAndOpen:(s,n,t,f)=>call('saveSvgPdfAndOpen',s,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f||'Makbuzlar')
@@ -188,13 +211,15 @@ class MainActivity : ComponentActivity() {
         webView.loadDataWithBaseURL("file:///android_asset/index.html", injected, "text/html", "UTF-8", null)
     }
 
-    // Reinstall the JavaScript facade after the document is fully loaded.
+    // Fallback for a document loaded without the injected facade.
     private fun installNativeFacade() {
         if (!::webView.isInitialized) return
         val script = """
             (function(){
               const b=window.AppartmanBridge;
               if(!b){console.error('APPartman: AppartmanBridge Android arayüzü bulunamadı.');return;}
+              // Replacing the resolver would orphan calls started during DOMContentLoaded.
+              if(window.AppartmanBackup?.isAndroid && window.__APPartmanNativeResolve)return;
               let seq=window.__apv3Seq||0;
               const pending=window.__apv3Pending||(window.__apv3Pending={});
               const call=(method,...args)=>new Promise((resolve,reject)=>{
@@ -230,6 +255,7 @@ class MainActivity : ComponentActivity() {
                 openSavedDocument:(folder,n,t,m)=>call('openSavedDocument',folder,n,t,m),
                 shareDataUrl:(d,n,t)=>call('shareDataUrl',d,n,t),
                 openDocumentAndView:(d,n,t,m)=>call('openDocumentAndView',d,n,t,m),
+                shareTransferCode:t=>call('shareTransferCode',t),
                 copyText:t=>call('copyText',t),
                 saveSvgPdfAndOpen:(svg,n,t,f)=>call('saveSvgPdfAndOpen',svg,n,t,f||'Dökümler'),
                 saveImagePdfAndOpen:(d,n,t,f)=>call('saveImagePdfAndOpen',d,n,t,f)

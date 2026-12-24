@@ -13,7 +13,6 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".v3test"
-            versionNameSuffix = "-TEST"
             isDebuggable = true
         }
         release {

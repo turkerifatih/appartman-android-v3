@@ -1,4 +1,3 @@
--- System admins may read app state for every building; they still cannot save it.
 create or replace function public.load_building_state(p_building_id uuid)
 returns table(app_version text,schema_version integer,revision bigint,data jsonb,updated_at timestamptz)
 language plpgsql security definer set search_path = '' as $$

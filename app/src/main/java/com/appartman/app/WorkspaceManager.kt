@@ -12,7 +12,7 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /**
- * Isolated local workspace paths and Android-Keystore encryption for APPartman 3.3.0.
+ * Isolated local workspace paths and Android-Keystore encryption for APPartman 3.4.0.
  *
  * IMPORTANT: authenticated identities may only be activated after SessionVerifier has
  * checked the access token with Supabase Auth and confirmed active building membership.
@@ -49,16 +49,29 @@ class WorkspaceManager(context: Context) {
     fun activateGuest(installationId: String, localBuildingNo: String = "YAPI-0001"): Workspace {
         require(installationId.matches(Regex("[A-Za-z0-9_-]{8,100}"))) { "Geçersiz misafir alanı kimliği." }
         requireLocalBuildingNo(localBuildingNo)
+        check(!migrationPrefs.contains("claimed_$localBuildingNo")) { "Bu alan bir hesaba bağlı." }
         return activate(WorkspaceIdentity.Guest(installationId, localBuildingNo))
     }
 
     /** Call only from native code after remote token + membership verification succeeds. */
     @Synchronized
-    internal fun activateVerifiedAccount(userId: String, buildingId: String, localBuildingNo: String): Workspace {
+    internal fun activateVerifiedAccount(userId: String, buildingId: String, localBuildingNo: String, owner: Boolean = false): Workspace {
         requireUuid(userId, "Kullanıcı")
         requireUuid(buildingId, "Bina")
         requireLocalBuildingNo(localBuildingNo)
-        return activate(WorkspaceIdentity.Account(userId.lowercase(), buildingId.lowercase(), localBuildingNo))
+        val account = WorkspaceIdentity.Account(userId.lowercase(), buildingId.lowercase(), localBuildingNo)
+        val key = identityKey(account)
+        val ticket = "pending_$localBuildingNo"
+        val expected = migrationPrefs.getString(ticket, null)
+        if (expected == key && owner) {
+            checkNotNull(migrationPrefs.getString("source_$localBuildingNo", null))
+            check(!migrationPrefs.contains("claimed_$localBuildingNo"))
+            check(!File(root, "users/${digest(account.userId)}/buildings/${digest(account.buildingId)}/$localBuildingNo").exists())
+            check(migrationPrefs.edit().putString("claimed_$localBuildingNo", key)
+                .putString("linked_$key", localBuildingNo).remove(ticket).commit())
+        }
+        check(migrationPrefs.getString("linked_$key", localBuildingNo) == localBuildingNo)
+        return activate(account)
     }
 
     @Synchronized
@@ -97,7 +110,8 @@ class WorkspaceManager(context: Context) {
     }
 
     private fun workspaceFor(identity: WorkspaceIdentity): Workspace {
-        val namespace = when (identity) {
+        val physical = storageIdentity(identity)
+        val namespace = when (val identity = physical) {
             is WorkspaceIdentity.Guest -> "guest/${digest(identity.installationId)}"
             is WorkspaceIdentity.Account -> "users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}"
         }
@@ -105,7 +119,7 @@ class WorkspaceManager(context: Context) {
         check(legacyBase.path.startsWith(root.canonicalPath + File.separator)) { "Çalışma alanı yolu geçersiz." }
         val base = File(legacyBase, identity.localBuildingNo).canonicalFile
         check(base.path.startsWith(legacyBase.path + File.separator)) { "Yerel Yapı No klasör yolu geçersiz." }
-        val migrationKey = "copied_" + digest(identityKey(identity)) + "_" + identity.localBuildingNo
+        val migrationKey = "copied_" + digest(identityKey(physical)) + "_" + identity.localBuildingNo
         if (!migrationPrefs.getBoolean(migrationKey, false)) {
             if (legacyBase.exists() && legacyBase.isDirectory) copyLegacyContents(legacyBase, base, identity.localBuildingNo)
             else check(base.mkdirs() || base.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
@@ -118,26 +132,39 @@ class WorkspaceManager(context: Context) {
             dirs.getValue("Makbuzlar"), dirs.getValue("Kararlar"), dirs.getValue("Yedekler"), dirs.getValue("Loglar"), identity.localBuildingNo)
     }
 
-    /** Non-destructively copy the active guest building into its newly verified account workspace. */
+    // Only the verified owner of this exact UUID may finish a pending promotion.
     @Synchronized
-    fun copyGuestWorkspaceToCurrent(installationId: String, localBuildingNo: String) {
-        val account = active as? WorkspaceIdentity.Account
-            ?: error("Hesap çalışma alanı doğrulanmadan yerel veriler taşınamaz.")
-        requireLocalBuildingNo(localBuildingNo)
-        check(account.localBuildingNo == localBuildingNo) { "Yerel Yapı No eşleşmiyor." }
-        require(installationId.matches(Regex("[A-Za-z0-9_-]{8,100}"))) { "Misafir alanı kimliği geçersiz." }
-        val source = workspaceFor(WorkspaceIdentity.Guest(installationId, localBuildingNo)).root
-        val target = workspaceFor(account).root
-        if (source.canonicalPath != target.canonicalPath && source.exists()) {
-            copyLegacyContents(source, target, "")
+    fun prepareGuestBinding(installation: String, user: String, building: String, number: String, fileId: String): Boolean {
+        requireUuid(user, "Kullanıcı")
+        requireUuid(building, "Yapı")
+        requireUuid(fileId, "Dosya")
+        requireLocalBuildingNo(number)
+        check(fileId != building)
+        val key = identityKey(WorkspaceIdentity.Account(user.lowercase(), building.lowercase(), number))
+        if (migrationPrefs.contains("claimed_$number")) return migrationPrefs.getString("claimed_$number", null) == key
+        check(active == null || active == WorkspaceIdentity.Guest(installation, number))
+        check(migrationPrefs.getString("file_$number", fileId) == fileId)
+        return migrationPrefs.edit().putString("pending_$number", key)
+            .putString("source_$number", installation).putString("file_$number", fileId).commit()
+    }
+
+    internal fun matchesPromotedFile(identity: WorkspaceIdentity.Account, fileId: String): Boolean =
+        fileId.isNotBlank() && storageIdentity(identity) is WorkspaceIdentity.Guest &&
+            migrationPrefs.getString("file_${identity.localBuildingNo}", null) == fileId
+
+    internal fun storageIdentity(identity: WorkspaceIdentity): WorkspaceIdentity {
+        val number = identity.localBuildingNo
+        if (identity is WorkspaceIdentity.Account && migrationPrefs.getString("claimed_$number", null) == identityKey(identity)) {
+            return WorkspaceIdentity.Guest(checkNotNull(migrationPrefs.getString("source_$number", null)), number)
         }
+        return identity
     }
 
     /** Copy pre-YAPI workspace files once; the original source remains untouched as rollback. */
     private fun copyLegacyContents(source: File, target: File, skipName: String) {
         check(target.mkdirs() || target.isDirectory) { "Yerel yapı klasörü oluşturulamadı." }
         source.listFiles()?.forEach { item ->
-            if (item.name == skipName) return@forEach
+            if (item.name == skipName || item.name.matches(Regex("YAPI-[0-9]{4,8}"))) return@forEach
             val destination = File(target, item.name)
             if (item.isDirectory) {
                 if (!destination.exists()) check(destination.mkdirs()) { "Eski klasör kopyalanamadı: ${item.name}" }
@@ -168,7 +195,7 @@ class WorkspaceManager(context: Context) {
     }
 
     private fun keyFor(workspace: Workspace): SecretKey {
-        val alias = "appartman_ws_${digest(identityKey(workspace.identity))}"
+        val alias = "appartman_ws_${digest(identityKey(storageIdentity(workspace.identity)))}"
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
         val generator = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")

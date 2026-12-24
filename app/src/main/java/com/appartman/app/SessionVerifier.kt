@@ -11,7 +11,7 @@ import java.net.URL
 import java.util.UUID
 
 /**
- * Native Supabase session + building membership verifier for APPartman 3.3.0.
+ * Native Supabase session + building membership verifier for APPartman 3.4.0.
  *
  * Call from a background thread (never the Android main thread). This class does not
  * refresh tokens, create buildings, mutate Supabase data, or trust a user UUID supplied
@@ -128,7 +128,7 @@ class SessionVerifier(
 
             // No user/building identity from JavaScript is used here; both came from
             // Auth's verified response and the RLS-protected membership query.
-            workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo)
+            workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo, role == "owner")
             verifiedPrefs.edit()
                 .putString(KEY_USER_ID, userId)
                 .putString(KEY_BUILDING_ID, buildingId)
@@ -148,6 +148,13 @@ class SessionVerifier(
      * Offline fallback is limited to the exact account/building pair previously verified
      * online by this native verifier on this installation. It cannot activate a new identity.
      */
+    fun forgetIfMatching(user: String, building: String) {
+        if (verifiedPrefs.getString(KEY_USER_ID, null) == user &&
+            verifiedPrefs.getString(KEY_BUILDING_ID, null) == building) {
+            verifiedPrefs.edit().clear().commit()
+        }
+    }
+
     fun restorePreviouslyVerifiedOffline(userId: String, selectedBuildingId: String, localBuildingNo: String, accessToken: String): Result {
         workspaceManager.lockWorkspace()
         if (accessToken.isBlank()) return Result.Rejected(Rejection.EMPTY_TOKEN)
@@ -162,6 +169,7 @@ class SessionVerifier(
         // Offline restore is installation-local and bound to the exact account, building and local Yapı No.
         // Local records remain available offline indefinitely after a successful online verification.
         if (user != savedUser || building != savedBuilding || savedLocalBuildingNo != localBuildingNo || verifiedAt <= 0L ||
+            verifiedPrefs.getString(KEY_ACCESS_TOKEN_SHA256, null) != sha256(accessToken) ||
             ageMs < 0L) {
             return Result.Rejected(Rejection.NOT_A_MEMBER)
         }

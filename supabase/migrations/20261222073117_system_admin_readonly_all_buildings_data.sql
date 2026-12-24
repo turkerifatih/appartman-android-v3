@@ -1,4 +1,3 @@
--- Correct validation and provide system-admin SELECT-only visibility.
 create or replace function public.prepare_building_address_package()
 returns trigger language plpgsql set search_path = '' as $$
 declare v_road text;
@@ -35,12 +34,21 @@ end;
 $$;
 
 drop policy if exists building_members_read_system_admin on public.building_members;
-create policy building_members_read_system_admin on public.building_members for select to authenticated using (public.is_system_admin());
+create policy building_members_read_system_admin on public.building_members
+for select to authenticated using (public.is_system_admin());
+
 drop policy if exists app_states_read_system_admin on public.app_states;
-create policy app_states_read_system_admin on public.app_states for select to authenticated using (public.is_system_admin());
+create policy app_states_read_system_admin on public.app_states
+for select to authenticated using (public.is_system_admin());
+
 drop policy if exists sync_logs_read_system_admin on public.sync_logs;
-create policy sync_logs_read_system_admin on public.sync_logs for select to authenticated using (public.is_system_admin());
+create policy sync_logs_read_system_admin on public.sync_logs
+for select to authenticated using (public.is_system_admin());
+
 drop policy if exists appartman_documents_read_system_admin on storage.objects;
-create policy appartman_documents_read_system_admin on storage.objects for select to authenticated using (bucket_id='appartman-documents' and public.is_system_admin());
+create policy appartman_documents_read_system_admin on storage.objects
+for select to authenticated using (bucket_id = 'appartman-documents' and public.is_system_admin());
+
 drop policy if exists building_documents_read_system_admin on storage.objects;
-create policy building_documents_read_system_admin on storage.objects for select to authenticated using (bucket_id='building-documents' and public.is_system_admin());
+create policy building_documents_read_system_admin on storage.objects
+for select to authenticated using (bucket_id = 'building-documents' and public.is_system_admin());

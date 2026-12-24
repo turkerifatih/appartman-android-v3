@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import android.webkit.JavascriptInterface
@@ -60,27 +61,22 @@ class AppBridge(
                             .put("status", "rejected")
                             .put("reason", "IDENTITY_MISMATCH"))
                     } else {
-                        try {
-                            workspaceManager.copyGuestWorkspaceToCurrent(installationId, localBuildingNo)
-                            try { storage.copyGuestPublicWorkspace(installationId, localBuildingNo) }
-                            catch (publicCopyError: Exception) { android.util.Log.w("APPartmanStorage", "Misafir ortak klasör kopyası ertelendi; kaynak korunuyor.", publicCopyError) }
-                            resolve(id, JSONObject()
-                                .put("status", "activated")
-                                .put("userId", result.userId)
-                                .put("buildingId", result.buildingId)
-                                .put("role", result.role))
-                        } catch (copyError: Exception) {
-                            workspaceManager.lockWorkspace()
-                            resolve(id, JSONObject()
-                                .put("status", "temporary_failure")
-                                .put("reason", copyError.message ?: "Yerel dosyalar hesap alanına kopyalanamadı."))
-                        }
+                        resolve(id, JSONObject()
+                            .put("status", "activated")
+                            .put("userId", result.userId)
+                            .put("buildingId", result.buildingId)
+                            .put("role", result.role))
                     }
                 }
-                is SessionVerifier.Result.Rejected -> resolve(id, JSONObject()
-                    .put("status", "rejected")
-                    .put("reason", result.reason.name)
-                    .put("httpStatus", result.httpStatus ?: JSONObject.NULL))
+                is SessionVerifier.Result.Rejected -> {
+                    if (result.reason == SessionVerifier.Rejection.NOT_A_MEMBER ||
+                        result.reason == SessionVerifier.Rejection.BUILDING_NOT_ACTIVE) {
+                        sessionVerifier.forgetIfMatching(userId, buildingId)
+                    }
+                    resolve(id, JSONObject().put("status", "rejected")
+                        .put("reason", result.reason.name)
+                        .put("httpStatus", result.httpStatus ?: JSONObject.NULL))
+                }
                 is SessionVerifier.Result.TemporaryFailure -> when (val cached = sessionVerifier.restorePreviouslyVerifiedOffline(userId, buildingId, localBuildingNo, accessToken)) {
                     is SessionVerifier.Result.Activated -> resolve(id, JSONObject()
                         .put("status", "offline_restored")
@@ -121,12 +117,23 @@ class AppBridge(
     @JavascriptInterface fun isActiveWorkspace(userId: String, buildingId: String, localBuildingNo: String): Boolean =
         workspaceManager.isActiveWorkspace(userId, buildingId, localBuildingNo)
 
+    @JavascriptInterface fun revokeLocalAccess(user: String, building: String) {
+        sessionVerifier.forgetIfMatching(user, building)
+        if (workspaceManager.isActiveWorkspace(user, building)) {
+            workspaceManager.lockWorkspace()
+            clearShareCacheBestEffort()
+        }
+    }
+
+    @JavascriptInterface fun prepareGuestBinding(user: String, building: String, number: String, fileId: String): Boolean =
+        runCatching { workspaceManager.prepareGuestBinding(installationId, user, building, number, fileId) }.getOrDefault(false)
+
     @JavascriptInterface fun getInstallationId(): String = installationId
 
     @JavascriptInterface fun hasBackupFolderAccess(): Boolean = storage.hasTreeUri()
     @JavascriptInterface fun chooseBackupFolder(id: String) { activity.runOnUiThread { requestFolder(id) } }
     @JavascriptInterface fun saveBackup(id: String, json: String, name: String) = run(id) { storage.savePrivateBackup(json, name); JSONObject().put("privateSaved", true) }
-    @JavascriptInterface fun publishBackup(id: String, json: String, name: String) = run(id) { storage.writePublicFile("Yedekler", name, "application/json", json.toByteArray()); JSONObject().put("displayPath", "Telefon/APPartman/Hesaplar veya Misafir/Yedekler") }
+    @JavascriptInterface fun publishBackup(id: String, json: String, name: String) = run(id) { storage.writePublicFile("Yedekler", name, "application/json", json.toByteArray()); JSONObject().put("displayPath", storage.backupDisplayPath()) }
     @JavascriptInterface fun listBackups(id: String) = run(id) { JSONArray(storage.listPublicFiles("Yedekler", ".json")) }
     @JavascriptInterface fun readBackup(id: String, name: String) = run(id) { storage.readPublicFile("Yedekler", name) ?: storage.readPrivateBackup(name) ?: error("Yedek bulunamadı.") }
     @JavascriptInterface fun validateBackupWorkspace(id: String, json: String) = run(id) {
@@ -169,6 +176,13 @@ class AppBridge(
         val uri = storage.writeShareCache(name, decode(dataUrl), contentType)
         activity.runOnUiThread { storage.openFile(uri, contentType, title) }; true
     }
+    @JavascriptInterface fun shareTransferCode(id: String, code: String) = run(id) {
+        require(code.matches(Regex("[A-F0-9]{40}")))
+        val intent = Intent(Intent.ACTION_SEND).setType("text/plain")
+            .putExtra(Intent.EXTRA_TEXT, "APPartman devir kodu\n$code")
+        activity.runOnUiThread { activity.startActivity(Intent.createChooser(intent, "Devir kodunu paylaş")) }
+        true
+    }
     @JavascriptInterface fun copyText(id: String, text: String) = run(id) {
         val cm = activity.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cm.setPrimaryClip(ClipData.newPlainText("APPartman", text)); true
@@ -181,6 +195,10 @@ class AppBridge(
         (activity as? MainActivity)?.createPdfFromImage(id, dataUrl, name, title, folderName.ifBlank { "Makbuzlar" })
             ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.")
     }
+    @JavascriptInterface fun operationEvent(event: String) {
+        if (workspaceManager.hasActiveWorkspace()) activity.runOnUiThread { (activity as? MainActivity)?.operationEvent(event) }
+    }
+
     @JavascriptInterface fun exitApp() { activity.runOnUiThread { exit() } }
 
     fun close() { io.shutdownNow() }

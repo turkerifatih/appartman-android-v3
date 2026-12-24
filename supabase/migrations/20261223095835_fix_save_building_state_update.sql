@@ -1,6 +1,3 @@
--- Hata: p_expected_revision > 0 iken INSERT ... SELECT satır üretmiyor,
--- ON CONFLICT DO UPDATE hiç çalışmıyor ve her güncelleme "SÜRÜM ÇAKIŞMASI" veriyor.
--- Düzeltme: ilk kayıt (INSERT) ile güncelleme (UPDATE) ayrıldı. Diğer kurallar aynı.
 create or replace function public.save_building_state(
   p_building_id uuid, p_expected_revision bigint, p_data jsonb,
   p_app_version text, p_schema_version integer, p_idempotency_key uuid
@@ -28,10 +25,8 @@ begin
     raise exception 'Bu apartmanda kayıt güncelleme yetkiniz yok.';
   end if;
 
-  -- Aynı apartmana ait eşzamanlı kayıtları sıraya alır.
   perform pg_advisory_xact_lock(hashtextextended(p_building_id::text, 0));
 
-  -- Aynı istek tekrar geldiyse önceki sonucu döndürür.
   select sl.cloud_revision into v_existing_revision
   from public.sync_logs sl
   where sl.building_id = p_building_id and sl.idempotency_key = p_idempotency_key;
@@ -56,7 +51,7 @@ begin
         updated_at = now()
     where s.building_id = p_building_id
       and s.revision = p_expected_revision
-      and s.schema_version <= p_schema_version  -- eski şema yeni veriyi ezemesin
+      and s.schema_version <= p_schema_version
     returning s.revision into v_new_revision;
   end if;
 

@@ -1,0 +1,57 @@
+package com.appartman.app
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.BitmapFactory
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.os.Build
+import androidx.core.app.NotificationCompat
+import androidx.core.app.NotificationManagerCompat
+
+internal class OperationNotifications(private val context: Context) {
+    private val manager = context.getSystemService(NotificationManager::class.java)
+    private val channel = "appartman_operations"
+    private val events = mapOf(
+        "dues" to "Otomatik borçlandırma ve tahsilat işlemleri tamamlandı.",
+        "fees" to "Gecikme tazminatları güncellendi.",
+        "backup" to "Otomatik yedeğiniz kaydedildi.",
+        "backup_failed" to "Otomatik yedek alınamadı. Yedek klasörünüzü kontrol edin.",
+        "attention" to "Bazı otomatik işlemler tamamlanamadı. Ayrıntıları uygulamada inceleyin."
+    )
+    fun createChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            manager?.createNotificationChannel(NotificationChannel(channel, "Yapı işlemleri", NotificationManager.IMPORTANCE_DEFAULT))
+        }
+    }
+
+    fun needsPermission() = Build.VERSION.SDK_INT >= 33 &&
+        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+
+    fun post(event: String) {
+        val message = events[event] ?: return
+        if (needsPermission() || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 26 && manager?.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        val logo = BitmapFactory.decodeResource(context.resources, R.drawable.notification_building)
+        val picture = Bitmap.createBitmap(logo.width, logo.height, Bitmap.Config.ARGB_8888)
+        Canvas(picture).apply {
+            drawColor(0xFF17263E.toInt())
+            drawBitmap(logo, 0f, 0f, null)
+        }
+        val notification = NotificationCompat.Builder(context, channel)
+            .setSmallIcon(R.drawable.ic_notification).setColor(0xFF65458C.toInt())
+            .setLargeIcon(picture).setContentTitle("APPartman").setContentText(message)
+            .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(message))
+            .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+            .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
+        try { manager?.notify(if (event.startsWith("backup")) 341 else 342, notification) }
+        catch (_: SecurityException) { /* Permission may be revoked while posting. */ }
+    }
+}

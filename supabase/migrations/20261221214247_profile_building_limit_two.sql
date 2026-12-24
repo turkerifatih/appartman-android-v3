@@ -1,8 +1,3 @@
--- APPartman 3.3.1
--- Store each account's allowed building count in Supabase and enforce it
--- at the membership boundary. System administrators are not constrained
--- by the ordinary account quota.
-
 alter table public.profiles
   add column if not exists building_limit integer not null default 2;
 

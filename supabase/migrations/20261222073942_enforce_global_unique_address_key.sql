@@ -1,8 +1,8 @@
--- A normalized active address is globally unique, regardless of the building name.
 drop index if exists public.buildings_active_name_address_exact_uidx;
 drop index if exists public.buildings_name_address_key_active_uidx;
 create unique index if not exists buildings_address_key_active_uidx
-on public.buildings(address_key) where status <> 'deleted';
+on public.buildings(address_key)
+where status <> 'deleted';
 
 create or replace function public.register_building_v5(
   p_name text,p_manager_name text,p_manager_phone text,p_city text,p_district text,

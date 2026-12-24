@@ -26,7 +26,7 @@ for (let i=0; i<scripts.length; i++) {
   try { new vm.Script(code, {filename:`index.html:inline-${i+1}`}); parsed++; }
   catch(e) { check(`Inline JS block ${i+1}`, false, e.message); }
 }
-check('Inline JavaScript parse', parsed===12, `parsed=${parsed}, total=${scripts.length}`);
+check('Inline JavaScript parse', parsed===13 && parsed===scripts.length, `parsed=${parsed}, total=${scripts.length}`);
 
 // Native bridge methods used by the facade must exist in AppBridge.
 const facade = main.match(/window\.AppartmanBackup=\{([\s\S]*?)\n\s*\};/);
@@ -41,7 +41,7 @@ check('Supabase Auth user endpoint', session.includes('/auth/v1/user'));
 check('Membership RLS query', session.includes('/rest/v1/building_members?select=building_id,role'));
 check('No nonexistent membership status filter', !/building_members[^\n]*status=eq\./.test(session));
 check('Active building check', session.includes('/rest/v1/buildings?select=id,status&id=eq.') && session.includes('status=eq.active'));
-check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo)') > session.indexOf('if (!activeBuilding)'));
+check('Native account activation after checks', session.indexOf('workspaceManager.activateVerifiedAccount(userId, buildingId, localBuildingNo, role == "owner")') > session.indexOf('if (!activeBuilding)'));
 
 // Native storage paths and cryptographic boundaries.
 check('Account storage includes user and building namespaces', workspace.includes('users/${digest(identity.userId)}/buildings/${digest(identity.buildingId)}'));
@@ -59,7 +59,7 @@ check('Cadde and Sokak fields exist side by side', html.includes("k:'cadde'") &&
 check('Address detail and catalogue notice removed', !html.includes('Adres tarifi / ek bilgi') && !html.includes('İnternet bağlantısı veya adres kataloğu gerekmez.'));
 check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'") && html.includes("wrap.hidden=type.value!=='Site'"));
 check('Drawer exposes combined login and registration entry point', html.includes("drawerOpenAuth('login')") && html.includes('Giriş Yap / Hesap Oluştur'));
-check('First welcome card uses compact layout', html.includes('ap33-first-welcome-card'));
+check('Swipeable onboarding and guide hint', html.includes('scroll-snap-type:x mandatory') && html.includes('Tanıtımı geç') && html.includes('Ayarlar > Kullanım Kılavuzu ve Yardım Merkezi'));
 check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
 check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
@@ -81,7 +81,7 @@ const direct = [];
 for (let i=0;i<lines.length;i++) if (/localStorage\.(getItem|setItem|removeItem)\(/.test(lines[i])) direct.push({line:i+1,text:lines[i].trim()});
 const approvedMetadata = [
   'LOCAL_COUNTER', 'localNoKey(', 'pendingSetupKey(',
-  'appartman_active_guest_building_no_v1', 'appartman_first_welcome_shown_v1',
+  'appartman_active_guest_building_no_v1', 'TOUR_SEEN_KEY','appartman_guest_migrated','appartman_pending_setup_local_no_','if(localStorage.getItem(k)===localBuildingNo)localStorage.removeItem(k)',
   'appartman_active_building_', 'appartman_pending_email_trial_v1',
   'appartman_trial_reminder_day_v1', 'appartman_installation_id_v1',
   'SESSION', 'SESSION_KEY', 'markerKey(', 'const has=', 'key(',
@@ -91,6 +91,6 @@ const unexpected = direct.filter(x => !approvedMetadata.some(token => x.text.inc
 check('Direct localStorage usage limited to approved metadata keys', unexpected.length===0, unexpected.map(x=>`${x.line}:${x.text}`).join('\n'));
 
 const failed=checks.filter(x=>!x.pass);
-console.log(`APPartman 3.3.1 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
+console.log(`APPartman 3.4.0 static audit: ${checks.length-failed.length}/${checks.length} PASS`);
 for(const c of checks) console.log(`${c.pass?'PASS':'FAIL'} ${c.name}${c.detail?` — ${c.detail}`:''}`);
 if(failed.length) process.exit(1);

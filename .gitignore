@@ -18,3 +18,7 @@ secrets.properties
 # Generated APK/AAB outputs
 *.apk
 *.aab
+
+# Local signing material
+*.p12
+*.pass

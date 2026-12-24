@@ -1,4 +1,3 @@
--- Retire unused address catalogue access and remove unsafe ancillary table grants.
 revoke truncate, references, trigger on all tables in schema public from anon, authenticated;
 revoke all on public.address_provinces,public.address_districts,public.address_neighborhoods,
   public.address_districts_uavt,public.address_neighborhoods_uavt,public.address_streets_uavt

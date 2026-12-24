@@ -33,55 +33,71 @@ class BackupManager(
         return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.")
     }
 
-    /** Human-readable local building folder; legacy hashed folders are copied, never deleted. */
+    private fun publicPath(identity: WorkspaceManager.WorkspaceIdentity): List<String> = when (identity) {
+        is WorkspaceManager.WorkspaceIdentity.Guest ->
+            listOf("Misafir", digest(identity.installationId), identity.localBuildingNo)
+        is WorkspaceManager.WorkspaceIdentity.Account ->
+            listOf(digest(identity.userId), identity.localBuildingNo)
+    }
+
+    fun backupDisplayPath(): String =
+        "Telefon/APPartman/" + publicPath(workspaces.storageIdentity(workspace().identity)).joinToString("/") + "/Yedekler"
+
+    /** Only read the former account path for the same account and building. */
+    @Synchronized
     private fun scopedRoot(): DocumentFile {
-        val identity = workspace().identity
-        val (top, accountPart, legacyBuildingPart) = when (identity) {
-            is WorkspaceManager.WorkspaceIdentity.Guest -> Triple("Misafir", digest(identity.installationId), null)
-            is WorkspaceManager.WorkspaceIdentity.Account -> Triple("Hesaplar", digest(identity.userId), digest(identity.buildingId))
-        }
-        var parent = ensureDirectory(root(), top)
-        parent = ensureDirectory(parent, accountPart)
-        val legacy = legacyBuildingPart?.let { parent.findFile(it)?.takeIf { folder -> folder.isDirectory } }
-        val localRoot = ensureDirectory(parent, workspace().localBuildingNo)
+        val identity = workspaces.storageIdentity(workspace().identity)
+        val base = root()
+        val parts = publicPath(identity)
+        val parent = parts.dropLast(1).fold(base, ::ensureDirectory)
+        val localRoot = ensureDirectory(parent, parts.last())
         val migrationKey = when (identity) {
-            is WorkspaceManager.WorkspaceIdentity.Guest -> "guest_" + digest(identity.installationId) + "_" + identity.localBuildingNo
-            is WorkspaceManager.WorkspaceIdentity.Account -> "account_" + digest(identity.userId) + "_" + digest(identity.buildingId) + "_" + identity.localBuildingNo
+            is WorkspaceManager.WorkspaceIdentity.Guest ->
+                "guest_" + digest(identity.installationId) + "_" + identity.localBuildingNo
+            is WorkspaceManager.WorkspaceIdentity.Account ->
+                "flat_v1_" + digest(localRoot.uri.toString()) + "_" + digest(identity.buildingId)
         }
         if (!prefs.getBoolean(migrationKey, false)) {
-            if (legacy != null && legacy.uri != localRoot.uri) copyDirectoryContents(legacy, localRoot)
-            else if (identity is WorkspaceManager.WorkspaceIdentity.Guest) copyDirectoryContents(parent, localRoot, workspace().localBuildingNo)
+            when (identity) {
+                is WorkspaceManager.WorkspaceIdentity.Guest ->
+                    copyDirectoryContents(parent, localRoot, identity.localBuildingNo)
+                is WorkspaceManager.WorkspaceIdentity.Account -> {
+                    val oldAccount = base.findFile("Hesaplar")?.findFile(parts.first())
+                    // Prefer the most recent YAPI folder over the older hashed layout.
+                    for (name in listOf(identity.localBuildingNo, digest(identity.buildingId))) {
+                        val source = oldAccount?.findFile(name) ?: continue
+                        if (source.isDirectory && source.uri != localRoot.uri) {
+                            copyDirectoryContents(source, localRoot)
+                        }
+                    }
+                }
+            }
             prefs.edit().putBoolean(migrationKey, true).apply()
         }
         return localRoot
-    }
-
-    /** Copy the guest SAF tree to the verified account's YAPI folder without deleting the source. */
-    fun copyGuestPublicWorkspace(installationId: String, localBuildingNo: String) {
-        val identity = workspace().identity as? WorkspaceManager.WorkspaceIdentity.Account
-            ?: error("Hesap çalışma alanı etkin değil.")
-        check(identity.localBuildingNo == localBuildingNo) { "Yerel Yapı No eşleşmiyor." }
-        val guestParent = ensureDirectory(ensureDirectory(root(), "Misafir"), digest(installationId))
-        val source = guestParent.findFile(localBuildingNo)?.takeIf { it.isDirectory } ?: return
-        val target = scopedRoot()
-        if (source.uri != target.uri) copyDirectoryContents(source, target)
     }
 
     /** Idempotent, non-destructive migration: source folders remain as recovery copies. */
     private fun copyDirectoryContents(source: DocumentFile, target: DocumentFile, skipName: String? = null) {
         source.listFiles().forEach { item ->
             val name = item.name ?: return@forEach
-            if (name == skipName || name.contains(".tmp-") || name.contains(".bak-")) return@forEach
+            if (name == skipName || name.matches(Regex("YAPI-[0-9]{4,8}")) || name.contains(".tmp-") || name.contains(".bak-")) return@forEach
             if (item.isDirectory) {
                 val child = ensureDirectory(target, name)
                 copyDirectoryContents(item, child)
             } else if (item.isFile && target.findFile(name) == null) {
                 val mime = context.contentResolver.getType(item.uri) ?: "application/octet-stream"
                 val created = target.createFile(mime, name) ?: error("Eski dosya yeni yapı klasörüne kopyalanamadı: $name")
-                context.contentResolver.openInputStream(item.uri)?.use { input ->
-                    context.contentResolver.openOutputStream(created.uri, "w")?.use { output -> input.copyTo(output) }
-                        ?: error("Yeni dosya yazılamadı: $name")
-                } ?: error("Eski dosya okunamadı: $name")
+                try {
+                    context.contentResolver.openInputStream(item.uri)?.use { input ->
+                        context.contentResolver.openOutputStream(created.uri, "w")?.use { output -> input.copyTo(output) }
+                            ?: error("Yeni dosya yazılamadı: $name")
+                    } ?: error("Eski dosya okunamadı: $name")
+                } catch (failure: Exception) {
+                    // A partial new file must not mask the original on the next retry.
+                    runCatching { created.delete() }
+                    throw failure
+                }
             }
         }
     }
@@ -158,6 +174,10 @@ class BackupManager(
                 if (owner == null) throw IllegalArgumentException("Bu eski yedekte hesap/yapı sahipliği bilgisi yok. Hesap açıkken geri yükleme engellendi.")
                 val backupUser = owner.optString("userId", "")
                 val backupBuilding = owner.optString("buildingId", "")
+                val cfg = data.optJSONObject("apt")?.optJSONObject("cfg")
+                if (owner.isNull("userId") && backupBuilding == "guest" &&
+                    cfg?.optString("localBuildingUuid") == identity.buildingId &&
+                    workspaces.matchesPromotedFile(identity, cfg.optString("fileWorkspaceUuid"))) return true
                 if (!backupUser.equals(identity.userId, ignoreCase = true) ||
                     !backupBuilding.equals(identity.buildingId, ignoreCase = true)) {
                     throw IllegalArgumentException("Bu yedek farklı bir kullanıcıya veya yapıya ait. Geri yükleme engellendi.")

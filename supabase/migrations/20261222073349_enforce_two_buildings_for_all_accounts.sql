@@ -1,5 +1,3 @@
--- The two-building account quota applies to system admins as well.
--- System-admin read-only visibility does not grant extra building memberships.
 create or replace function public.register_building_v5(
   p_name text,p_manager_name text,p_manager_phone text,p_city text,p_district text,
   p_neighborhood text,p_avenue text,p_street text,p_building_no text,p_building_type text,

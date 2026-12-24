@@ -1,4 +1,4 @@
-# APPartman 3.3.0 test planı
+# APPartman 3.4.0 test planı
 
 ## Yerel otomatik kontroller
 1. `index.html` içindeki tüm çalıştırılabilir script bloklarını Node.js ile sözdizimi kontrolünden geçir.
@@ -22,3 +22,17 @@
 12. Android uygulama verisi temizleme, cihaz değişimi ve Keystore anahtarı kaybı durumlarının kullanıcıya açık şekilde anlatıldığını doğrula.
 
 Gerçek cihaz testleri yapılmadan bu kaynak paketi üretim sürümü olarak kabul edilmemelidir.
+
+## 3.4.0 regresyon testleri
+
+- Node.js 22 ile docs dizininde test-ap33-static-audit.js, test-workspace-isolation.js, test-sync.cjs ve test-notifications.cjs çalıştırılır.
+- Playwright ve Chromium ile test-onboarding.cjs ve test-guide.cjs çalıştırılır. Sistem Chromium'u kullanılıyorsa CHROMIUM_PATH ayarlanır. Ağ ve Android köprüsü taklit edilir.
+- Kotlin/JVM ve Python 3 ile test-workspace-native.py geçici dosya sisteminde misafir alanının aynı dosyayı koruduğunu denetler.
+- supabase/tests altındaki SQL dosyaları ayrı işlemlerde çalıştırılır ve geri alınır. Yönetici testi etkin bir platform yöneticisi gerektirir.
+
+## Telefonda doğrulanacak işlevler
+
+1. İnternet kapalıyken misafir kurulumu yapın ve belge ekleyin. Bağlantıyı açın ve hesap oluşturun. Dosya dizinini, YAPI numarasını ve belgenin okunabildiğini kontrol edin.
+2. İki cihazda eşitleme ve eşzamanlı değişiklik uyarısını deneyin. Eşitleme sırasında bağlantıyı kesip geri açın. Aynı kayıt veya belge ikinci kez oluşmamalı.
+3. Sadece deneme yapısında devir oluşturun, iptal edin ve tekrar oluşturun. İkinci hesapta devri kabul edin. Eski sahibi çevrimiçi olduğunda erişim kapanmalı. Yeni hesapta mali kayıtları ve bulut belgelerini kontrol edin.
+4. Android 13 ve üzerinde bildirim iznini reddederek ve ayrı kurulumda kabul ederek deneyin. Android 8 ve üzerinde kanalı kapatıp açın. Gerçek otomatik yedeklemeden sonra küçük simgeyi, açılır görseli ve bildirime dokununca uygulamaya dönüşü kontrol edin. Sanal tarih bildirim üretmez.
