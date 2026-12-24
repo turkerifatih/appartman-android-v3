@@ -18,6 +18,7 @@ internal class OperationNotifications(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
     private val channel = "appartman_operations"
     private val events = mapOf(
+        "test" to "Deneme bildirimi başarıyla ulaştı. Bu işlem kayıtlarınızı değiştirmez.",
         "dues" to "Otomatik borçlandırma ve tahsilat işlemleri tamamlandı.",
         "fees" to "Gecikme tazminatları güncellendi.",
         "backup" to "Otomatik yedeğiniz kaydedildi.",
@@ -33,10 +34,21 @@ internal class OperationNotifications(private val context: Context) {
     fun needsPermission() = Build.VERSION.SDK_INT >= 33 &&
         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
+    fun enabled() = !needsPermission() && NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 26 || manager?.getNotificationChannel(channel)?.importance != NotificationManager.IMPORTANCE_NONE)
+
+    fun openSettings() {
+        val intent = if (Build.VERSION.SDK_INT >= 26)
+            Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+        else Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            android.net.Uri.parse("package:" + context.packageName))
+        if (intent.resolveActivity(context.packageManager) != null) context.startActivity(intent)
+    }
+
     fun post(event: String) {
         val message = events[event] ?: return
-        if (needsPermission() || !NotificationManagerCompat.from(context).areNotificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 26 && manager?.getNotificationChannel(channel)?.importance == NotificationManager.IMPORTANCE_NONE) return
+        if (!enabled()) return
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val logo = BitmapFactory.decodeResource(context.resources, R.drawable.notification_building)
@@ -51,7 +63,7 @@ internal class OperationNotifications(private val context: Context) {
             .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(message))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
-        try { manager?.notify(if (event.startsWith("backup")) 341 else 342, notification) }
+        try { manager?.notify(if (event == "test") 343 else if (event.startsWith("backup")) 341 else 342, notification) }
         catch (_: SecurityException) { /* Permission may be revoked while posting. */ }
     }
 }

@@ -4,6 +4,7 @@ declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); b uuid:=gen_random
 begin
  insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data) select i,i||'@example.invalid',now(),'{}' from unnest(array[u,v]) i;
  perform set_config('request.jwt.claim.sub',u::text,true);
+ update app_private.email_access set verified_at=now() where user_id in (u,v);
  perform public.register_building_v6(b,'Test','Mgr',null,'Test','Test','Test',null,b::text,'1','Apartman');
  d:=jsonb_build_object('cfg',jsonb_build_object('localBuildingUuid',b),'tx',jsonb_build_array(300));
  perform public.save_building_state(b,0,d,'3.4.0',14,gen_random_uuid());

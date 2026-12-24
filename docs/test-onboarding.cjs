@@ -26,7 +26,8 @@ async function test(browser,mode){
    }else if(url.pathname.endsWith('/user')){
     if(req.method()==='PUT')user={...user,email:req.postDataJSON().email,is_anonymous:false};
     json=user;
-   }else if(url.pathname.endsWith('/building_members'))json=building?[{building_id:building,role:'owner',buildings:{name:'Test'}}]:[];
+   }else if(url.pathname.endsWith('/account_email_status'))json={user_id:user.id,server_ms:Date.now(),deadline_ms:Date.now()+604800000,allowed:true,verified:true};
+   else if(url.pathname.endsWith('/building_members'))json=building?[{building_id:building,role:'owner',buildings:{name:'Test'}}]:[];
    else if(url.pathname.endsWith('/register_building_v6')){
     json=building=req.postDataJSON().p_building_id;
     if(mode==='offline'&&++attempts===1)return r.abort();
@@ -50,6 +51,7 @@ async function test(browser,mode){
   window.exits=0;
   window.AppartmanBridge={
    isActiveWorkspace:(u,b,n)=>sessionStorage.ws===JSON.stringify([u,b,n]),
+   operationEvent(event){window.notification=event;},
    copyText(id,v){window.copied=v;reply(id,true);},
    shareTransferCode(id,v){window.shared=v;reply(id,true);},
    lockWorkspace(id){delete sessionStorage.ws;reply(id,true);},
@@ -240,6 +242,8 @@ async function test(browser,mode){
   await p.evaluate(()=>openSystemSettings());
   const headings=await p.locator('.ap-system-section-title').allTextContents();
   assert.deepEqual(headings.slice(0,2),['Veri ve Yetki Devretme','Senkronizasyon']);
+  await p.click('#apTryNotification');
+  assert.equal(await p.evaluate(()=>window.notification),'test');
   await p.click('[onclick="openTransfer()"]');
   const dialog=p.locator('dialog.ap-transfer');
   await dialog.locator('input[type=password]').fill('password123');

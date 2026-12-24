@@ -26,7 +26,7 @@ Gerçek cihaz testleri yapılmadan bu kaynak paketi üretim sürümü olarak kab
 ## 3.4.0 regresyon testleri
 
 - Node.js 22 ile docs dizininde test-ap33-static-audit.js, test-workspace-isolation.js, test-sync.cjs ve test-notifications.cjs çalıştırılır.
-- Playwright ve Chromium ile test-onboarding.cjs ve test-guide.cjs çalıştırılır. Sistem Chromium'u kullanılıyorsa CHROMIUM_PATH ayarlanır. Ağ ve Android köprüsü taklit edilir.
+- Playwright ve Chromium ile test-onboarding.cjs, test-email.cjs ve test-guide.cjs çalıştırılır. Sistem Chromium'u kullanılıyorsa CHROMIUM_PATH ayarlanır. Ağ ve Android köprüsü taklit edilir.
 - Kotlin/JVM ve Python 3 ile test-workspace-native.py geçici dosya sisteminde misafir alanının aynı dosyayı koruduğunu denetler.
 - supabase/tests altındaki SQL dosyaları ayrı işlemlerde çalıştırılır ve geri alınır. Yönetici testi etkin bir platform yöneticisi gerektirir.
 
@@ -36,3 +36,5 @@ Gerçek cihaz testleri yapılmadan bu kaynak paketi üretim sürümü olarak kab
 2. İki cihazda eşitleme ve eşzamanlı değişiklik uyarısını deneyin. Eşitleme sırasında bağlantıyı kesip geri açın. Aynı kayıt veya belge ikinci kez oluşmamalı.
 3. Sadece deneme yapısında devir oluşturun, iptal edin ve tekrar oluşturun. İkinci hesapta devri kabul edin. Eski sahibi çevrimiçi olduğunda erişim kapanmalı. Yeni hesapta mali kayıtları ve bulut belgelerini kontrol edin.
 4. Android 13 ve üzerinde bildirim iznini reddederek ve ayrı kurulumda kabul ederek deneyin. Android 8 ve üzerinde kanalı kapatıp açın. Gerçek otomatik yedeklemeden sonra küçük simgeyi, açılır görseli ve bildirime dokununca uygulamaya dönüşü kontrol edin. Sanal tarih bildirim üretmez.
+
+5. Sistem Ayarları içinden bildirim testini çalıştırın. E-posta onayı ve şifre yenileme için farklı e-postalarda gelen en son kodu kullanın. Geçersiz kodla şifre değişmemeli.

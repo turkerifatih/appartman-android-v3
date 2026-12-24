@@ -21,6 +21,9 @@ vm.runInNewContext([take('function notifyOperation(','// 13.9.8'),take('let _las
  assert.deepEqual(events,['dues','fees','backup','backup_failed']);
  const read=p=>fs.readFileSync('app/src/main/'+p,'utf8');
  const kotlin=read('java/com/appartman/app/OperationNotifications.kt');
+ assert.match(kotlin,/"test" to "Deneme/);
+ assert.match(kotlin,/ACTION_APP_NOTIFICATION_SETTINGS/);
+ assert.match(read('java/com/appartman/app/MainActivity.kt'),/event == "test".*notifications.enabled/);
  for(const pattern of ['>= 26','>= 33','IMPORTANCE_NONE','areNotificationsEnabled','setSmallIcon','bigPicture','FLAG_IMMUTABLE'])assert.ok(kotlin.includes(pattern));
  assert.match(read('AndroidManifest.xml'),/android.permission.POST_NOTIFICATIONS/);
  for(const [density,size] of Object.entries({mdpi:24,hdpi:36,xhdpi:48,xxhdpi:72,xxxhdpi:96,nodpi:768})){

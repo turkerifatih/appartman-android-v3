@@ -39,6 +39,11 @@ class MainActivity : ComponentActivity() {
     }
 
     internal fun operationEvent(event: String) {
+        if (event == "test" && !notifications.enabled() &&
+            (!notifications.needsPermission() || getSharedPreferences("operation_notifications", MODE_PRIVATE).getBoolean("asked", false))) {
+            notifications.openSettings()
+            return
+        }
         if (!notifications.needsPermission()) {
             notifications.post(event)
             return

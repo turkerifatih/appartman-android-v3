@@ -39,3 +39,5 @@ Mevcut Supabase projesinin migration geçmişi esas alınmıştır. İlk kurulum
 - 20261224003520 boş UAVT tablolarını bağımlılık denetimiyle kaldırır. Fiziksel silme sonrası denetim kaydını korur.
 
 - 20261224004226 eski yapı kayıtlarındaki doğrulanmış bulut UUID’sini veri revizyonunu artırmadan kabul eder.
+
+- 20261224011913 sunucuda yedi günlük doğrulama süresini, OTP kanıtını ve yetki denetimini uygular. Süre doğrulamasını admin veya istemci metadatasından değiştirmek mümkün değildir.

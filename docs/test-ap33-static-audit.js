@@ -60,7 +60,7 @@ check('Address detail and catalogue notice removed', !html.includes('Adres tarif
 check('Block count is positioned after building type and conditionally required', html.indexOf("k:'buildingType'") < html.indexOf("k:'blockCount'") && html.includes("blocks.required=type.value==='Site'") && html.includes("wrap.hidden=type.value!=='Site'"));
 check('Drawer exposes combined login and registration entry point', html.includes("drawerOpenAuth('login')") && html.includes('Giriş Yap / Hesap Oluştur'));
 check('Swipeable onboarding and guide hint', html.includes('scroll-snap-type:x mandatory') && html.includes('Tanıtımı geç') && html.includes('Ayarlar > Kullanım Kılavuzu ve Yardım Merkezi'));
-check('Email verification and recovery callback removed from app', !html.includes('auth-callback') && !html.includes('ap33Recover'));
+check('Email proof and password recovery use GoTrue',html.includes('confirm_account_email')&&html.includes("recover?'recover':'otp'")&&html.includes('apForgot'));
 check('Address catalogue is not referenced by app', !html.includes('address-catalog') && !html.includes('address_provinces'));
 check('System admin read-only building directory exists', html.includes('openSystemAdminBuildings') && html.includes('getAllBuildingsForSystemAdmin'));
 check('System admin can open selected building data', html.includes('openSystemAdminBuilding') && html.includes('getBuildingStateForSystemAdmin') && html.includes("rpc/load_building_state"));

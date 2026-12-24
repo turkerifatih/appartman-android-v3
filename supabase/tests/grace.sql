@@ -1,0 +1,35 @@
+begin;
+do $test$
+declare u uuid:=gen_random_uuid(); g uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); mail text:=u||'@example.invalid'; stamp bigint:=floor(extract(epoch from now()));
+begin
+ insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,is_anonymous) values(u,mail,now(),'{}',false),(g,null,null,'{}',true);
+ perform set_config('request.jwt.claim.sub',g::text,true);
+ if not public.account_access_allowed() or exists(select from app_private.email_access where user_id=g) then raise exception 'guest';end if;
+ update auth.users set is_anonymous=false,email=g||'@example.invalid',created_at=now()-interval '30 days' where id=g;
+ if not public.account_access_allowed() or not exists(select from app_private.email_access where user_id=g and started_at=now()) then raise exception 'promotion';end if;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ if not public.account_access_allowed() or (public.account_email_status()->>'verified')::boolean then raise exception 'auto confirmation';end if;
+ perform public.register_building_v6(b,'Test','Admin',null,'Test','Test','Test',null,b::text,'1','Apartman');
+ begin perform public.confirm_account_email();raise exception 'password accepted';exception when insufficient_privilege then null;end;
+ update app_private.email_access set started_at=now()-interval '168 hours'+interval '1 second' where user_id=u;
+ if not public.account_access_allowed() then raise exception 'early lock';end if;
+ update app_private.email_access set started_at=now()-interval '168 hours' where user_id=u;
+ update auth.users set email=mail where id=u;
+ if public.account_access_allowed() then raise exception 'expired';end if;
+ begin perform public.load_building_state(b);raise exception 'read';exception when insufficient_privilege then null;end;
+ begin perform public.save_building_state(b,0,'{}','3.4.0',14,gen_random_uuid());raise exception 'write';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',jsonb_build_object('email','wrong@example.invalid','amr',jsonb_build_array(jsonb_build_object('method','otp','timestamp',stamp)))::text,true);
+ begin perform public.confirm_account_email();raise exception 'wrong mail';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',jsonb_build_object('email',mail,'amr',jsonb_build_array(jsonb_build_object('method','otp','timestamp',stamp-601)))::text,true);
+ begin perform public.confirm_account_email();raise exception 'stale proof';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claims',jsonb_build_object('email',mail,'amr',jsonb_build_array(jsonb_build_object('method','otp','timestamp',stamp)))::text,true);
+ if not (public.confirm_account_email()->>'verified')::boolean then raise exception 'missing proof';end if;
+ if not public.account_access_allowed() then raise exception 'verified';end if;
+ perform public.save_building_state(b,0,'{}','3.4.0',14,gen_random_uuid());
+ update auth.users set email=g||'changed@example.invalid' where id=u;
+ if public.account_access_allowed() then raise exception 'email change extended deadline';end if;
+end $test$;
+set local role authenticated;
+do $$ begin if exists(select from public.building_members) then raise exception 'expired member access';end if;end $$;
+select 'grace passed' test;
+rollback;
