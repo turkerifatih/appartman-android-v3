@@ -24,11 +24,12 @@ vm.runInNewContext([take('function notifyOperation(','// 13.9.8'),take('let _las
  assert.match(kotlin,/"test" to "Deneme/);
  assert.match(kotlin,/ACTION_APP_NOTIFICATION_SETTINGS/);
  assert.match(read('java/com/appartman/app/MainActivity.kt'),/event == "test".*notifications.enabled/);
- for(const pattern of ['>= 26','>= 33','IMPORTANCE_NONE','areNotificationsEnabled','setSmallIcon','bigPicture','FLAG_IMMUTABLE'])assert.ok(kotlin.includes(pattern));
+ for(const pattern of ['>= 26','>= 33','IMPORTANCE_NONE','areNotificationsEnabled','setSmallIcon','BigTextStyle','setLargeIcon','FLAG_IMMUTABLE'])assert.ok(kotlin.includes(pattern));
  assert.match(read('AndroidManifest.xml'),/android.permission.POST_NOTIFICATIONS/);
- for(const [density,size] of Object.entries({mdpi:24,hdpi:36,xhdpi:48,xxhdpi:72,xxxhdpi:96,nodpi:768})){
-  const png=fs.readFileSync('app/src/main/res/drawable-'+density+'/'+(density==='nodpi'?'notification_building':'ic_notification')+'.png');
-  assert.equal(png.readUInt32BE(16),size);assert.equal(png.readUInt32BE(20),size===768?512:size);assert.equal(png[25],6);
- }
+ assert.doesNotMatch(kotlin,/bigPicture|setColor/);
+ const icon=read('res/drawable/ic_notification.xml');
+ assert.match(icon,/#FFFFFFFF/);assert.match(icon,/24dp/);
+ const png=fs.readFileSync('app/src/main/res/drawable-nodpi/notification_building.png');
+ assert.equal(png.readUInt32BE(16),768);assert.equal(png.readUInt32BE(20),512);
  console.log('PASS operation events, deduplication, virtual date suppression, static permission and channel checks');
 })();

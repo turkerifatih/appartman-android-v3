@@ -55,7 +55,7 @@ const session={user,access_token:'regular',refresh_token:'refresh',expires_at:41
  assert.equal(await p.evaluate(()=>window.APPartmanCloud.getSession()),null);
  console.log('PASS recovery, mismatch, bad code, external URL, new password, session isolation');
  verified=false;
- await p.fill('#ap33Password','Newpassword123');await p.check('.ap-consent input');await p.click('#ap33AuthSubmit');
+ await p.fill('#ap33Password','Newpassword123');await p.click('#ap33AuthSubmit');
  await p.waitForSelector('.ap33-setup-card');
  assert.equal(await p.evaluate(()=>window.APPartmanEmail.emailAllowed()),true);
  deadline=Date.now()+350;

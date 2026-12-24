@@ -128,6 +128,9 @@ class AppBridge(
     @JavascriptInterface fun prepareGuestBinding(user: String, building: String, number: String, fileId: String): Boolean =
         runCatching { workspaceManager.prepareGuestBinding(installationId, user, building, number, fileId) }.getOrDefault(false)
 
+    @JavascriptInterface fun bindGuestDirectory(number: String, building: String): Boolean =
+        runCatching { workspaceManager.bindGuestDirectory(number, building) }.getOrDefault(false)
+
     @JavascriptInterface fun getInstallationId(): String = installationId
 
     @JavascriptInterface fun hasBackupFolderAccess(): Boolean = storage.hasTreeUri()
@@ -195,6 +198,16 @@ class AppBridge(
         (activity as? MainActivity)?.createPdfFromImage(id, dataUrl, name, title, folderName.ifBlank { "Makbuzlar" })
             ?: resolve(id, error = "PDF oluşturma ekranı açılamadı.")
     }
+    @JavascriptInterface fun syncNews(token: String) {
+        runCatching { NewsClient.sync(activity.applicationContext, token) }
+    }
+
+    @JavascriptInterface fun clearNews() {
+        runCatching { NewsClient.clear(activity.applicationContext) }
+    }
+
+    @JavascriptInterface fun consumeNews(): String = (activity as? MainActivity)?.pendingNews?.getAndSet("") ?: ""
+
     @JavascriptInterface fun operationEvent(event: String) {
         if (workspaceManager.hasActiveWorkspace()) activity.runOnUiThread { (activity as? MainActivity)?.operationEvent(event) }
     }

@@ -3,6 +3,8 @@ from pathlib import Path
 import tempfile, subprocess, os
 src=Path("app/src/main/java/com/appartman/app/WorkspaceManager.kt").read_text()
 code=src[src.index("class WorkspaceManager"):src.index("    /** AES-256")]+src[src.index("    private fun identityKey"):]
+storage=Path("app/src/main/java/com/appartman/app/BackupManager.kt").read_text()
+storage=storage[storage.index("    fun backupDisplayPath"):storage.index("    private fun folder(")] + next(line for line in storage.splitlines() if line.startswith("    private fun digest("))
 with tempfile.TemporaryDirectory() as td:
     p=Path(td)/'Test.kt'
     p.write_text('''import java.io.File
@@ -10,6 +12,7 @@ import java.security.MessageDigest
 class Context(val filesDir:File){
  val applicationContext get()=this
  val prefs=Prefs()
+ val contentResolver=FakeResolver
  fun getSharedPreferences(s:String,i:Int)=prefs
  companion object {const val MODE_PRIVATE=0}
 }
@@ -25,6 +28,28 @@ class Prefs {
  fun commit()=true
  fun apply(){}
 }
+class DocumentFile(val uri:File){
+ val name get()=uri.name
+ val isDirectory get()=uri.isDirectory
+ val isFile get()=uri.isFile
+ fun listFiles()=uri.listFiles()!!.map(::DocumentFile)
+ fun findFile(name:String)=File(uri,name).takeIf{it.exists()}?.let(::DocumentFile)
+ fun createDirectory(name:String)=File(uri,name).takeIf{it.mkdir()}?.let(::DocumentFile)
+ fun createFile(mime:String,name:String)=File(uri,name).takeIf{it.createNewFile()}?.let(::DocumentFile)
+ fun delete()=uri.delete()
+}
+object FakeResolver {
+ fun getType(uri:File):String?=null
+ fun openInputStream(uri:File)=uri.inputStream()
+ fun openOutputStream(uri:File,mode:String)=uri.outputStream()
+}
+class PublicFolders(val context:Context,val workspaces:WorkspaceManager,val folder:File){
+ val prefs=Prefs()
+ fun root()=DocumentFile(folder)
+ fun workspace()=workspaces.current()
+ fun legacyHash(id:String)=digest(id)
+'''+storage+'''
+}
 '''+code+'''
 fun main(){
  fun id()=java.util.UUID.randomUUID().toString()
@@ -32,11 +57,39 @@ fun main(){
  val w=WorkspaceManager(c)
  val i=id();val u=id();val b=id();val f=id();val n="YAPI-0001"
  val guest=w.activateGuest(i,n)
+ check(runCatching{w.publicDirectory(guest.identity)}.isFailure)
+ check(!w.bindGuestDirectory("YAPI-0002",b))
+ check(w.bindGuestDirectory(n,b) && !w.bindGuestDirectory(n,id()))
+ check(w.publicDirectory(guest.identity)==b)
+ val fresh=File("APPartman").apply{mkdir()}
+ val d=PublicFolders(c,w,fresh)
+ d.ensureAppFolders()
+ check(fresh.list()!!.toList()==listOf(b))
+ check(d.backupDisplayPath()=="Telefon/APPartman/$b/Yedekler")
+ val oldGuest=File("oldGuest").apply{mkdir()}
+ val prior=File(oldGuest,"Misafir/"+d.legacyHash(i)+"/"+n+"/Belgeler/receipt.pdf")
+ prior.parentFile.mkdirs();prior.writeText("before")
+ val migrated=PublicFolders(c,w,oldGuest)
+ migrated.ensureAppFolders();migrated.ensureAppFolders()
+ check(File(oldGuest,"$b/Belgeler/receipt.pdf").readText()=="before" && prior.readText()=="before")
  val doc=File(guest.documents,"receipt")
  doc.writeText("original")
  check(w.prepareGuestBinding(i,u,b,n,f))
  val restarted=WorkspaceManager(c)
  val account=restarted.activateVerifiedAccount(u,b,n,true)
+ check(restarted.publicDirectory(account.identity)==b)
+ PublicFolders(c,restarted,fresh).ensureAppFolders()
+ check(fresh.list()!!.toList()==listOf(b))
+ val oldAccount=File("oldAccount").apply{mkdir()}
+ val u2=id();val b2=id()
+ val oldFile=File(oldAccount,"Hesaplar/"+d.legacyHash(u2)+"/"+n+"/Yedekler/old.json")
+ oldFile.parentFile.mkdirs();oldFile.writeText("backup")
+ restarted.activateVerifiedAccount(u2,b2,n,true)
+ PublicFolders(c,restarted,oldAccount).ensureAppFolders()
+ check(File(oldAccount,"$b2/Yedekler/old.json").readText()=="backup")
+ check(oldFile.exists() && !File(oldAccount,d.legacyHash(u2)).exists())
+ restarted.activateVerifiedAccount(u,b,n,true)
+ println("PASS public UUID paths, guest promotion, old guest and account copies")
  check(account.root==guest.root && restarted.storageIdentity(account.identity)==guest.identity)
  check(doc.readText()=="original")
  check(runCatching{restarted.activateGuest(i,n)}.isFailure)

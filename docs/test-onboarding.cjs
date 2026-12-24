@@ -12,7 +12,7 @@ async function test(browser,mode){
  p.setDefaultTimeout(4000);
  const errors=[];
  p.on('pageerror',e=>errors.push(e.message));
- let user,building,cloud,recipient=false,online=mode!=='offline',attempts=0;
+ let user,building,cloud,recipient=false,proof=false,online=mode!=='offline',attempts=0;
  await p.route('**/*',async r=>{
   const req=r.request(),url=new URL(req.url());
   if(url.href==='http://localhost/')return r.fulfill({body:html,contentType:'text/html'});
@@ -26,9 +26,14 @@ async function test(browser,mode){
    }else if(url.pathname.endsWith('/user')){
     if(req.method()==='PUT')user={...user,email:req.postDataJSON().email,is_anonymous:false};
     json=user;
-   }else if(url.pathname.endsWith('/account_email_status'))json={user_id:user.id,server_ms:Date.now(),deadline_ms:Date.now()+604800000,allowed:true,verified:true};
+   }else if(url.pathname.endsWith('/verify'))json={user,access_token:'otp'};
+   else if(url.pathname.endsWith('/account_email_status')||url.pathname.endsWith('/confirm_account_email')){
+    if(url.pathname.endsWith('/confirm_account_email'))proof=true;
+    json={user_id:user.id,server_ms:Date.now(),deadline_ms:Date.now()+604800000,allowed:true,verified:!recipient||proof};
+   }
    else if(url.pathname.endsWith('/building_members'))json=building?[{building_id:building,role:'owner',buildings:{name:'Test'}}]:[];
    else if(url.pathname.endsWith('/register_building_v6')){
+    assert.equal(recipient,false,'A transfer must never register a building');
     json=building=req.postDataJSON().p_building_id;
     if(mode==='offline'&&++attempts===1)return r.abort();
    }
@@ -159,15 +164,14 @@ async function test(browser,mode){
   console.log('PASS',mode,'tour, back protection, '+(mode==='offline'?'early skip':'swipe and last page')+', guide hint');
  };
  const guestEntry=async()=>{
-  await consent.check();await p.click('#ap33Offline');
+  assert.equal(await consent.isVisible(),false);await p.click('#ap33Offline');
  };
  await p.evaluate(()=>document.querySelector('.backup-toast')?.remove());
  assert.equal(await p.locator('#ap33Offline').textContent(),'Misafir olarak giriş yap');
  assert.equal(await consent.isChecked(),false);
- await p.click('#ap33Offline');await step('auth');
+ assert.equal(await consent.isVisible(),false);
+ await p.click('[data-mode=signup]');
  await p.fill('#ap33Email','test@example.org');await p.fill('#ap33Password','password123');
- await p.click('#ap33AuthSubmit');await step('auth');
- assert.equal(await p.locator('#ap33AuthStatus').textContent(),'');
  await p.click('.ap-consent a');
  const inner=p.locator('dialog input');
  assert.equal(await inner.isChecked(),false);
@@ -177,8 +181,8 @@ async function test(browser,mode){
  assert.equal(await p.inputValue('#ap33Email'),'test@example.org');
  await consent.uncheck();await p.click('.ap-consent a');
  assert.equal(await inner.isChecked(),false);
- await p.click('dialog button');await step('auth');
- const signup=async()=>{
+ await p.click('dialog button');await step('auth');await p.click('[data-mode=login]');
+ const signup=async(take=false)=>{
   await p.click('[data-mode=signup]');
   await p.fill('#ap33Email','test@example.org');
   await p.fill('#ap33Password','password123');
@@ -186,6 +190,8 @@ async function test(browser,mode){
   const positions=await p.evaluate(()=>['#ap33AuthSubmit','.welcome-card > .ap-consent','#ap33Offline'].map(q=>document.querySelector(q).getBoundingClientRect().top));
   assert.ok(positions[0]<positions[1]&&positions[1]<positions[2]);
   await p.click('#ap33AuthSubmit');await step('auth');assert.equal(user,undefined);
+  if(take)await p.check('.ap-receive input');
+  if(take&&process.env.AP_SHOTS)await p.screenshot({path:process.env.AP_SHOTS+'/signup.png'});
   await consent.check();
   await p.click('#ap33AuthSubmit');
   await step('building');
@@ -259,8 +265,12 @@ async function test(browser,mode){
   await back();
   await p.evaluate(()=>{localStorage.clear();sessionStorage.clear();});
   user=building=undefined;recipient=true;
-  await p.reload();await step('auth');await signup();
-  await p.getByText('Veri ve Yetki Devral',{exact:true}).click();
+  await p.reload();await step('auth');await signup(true);
+  assert.equal(await id(),undefined);
+  const proofBox=p.locator('dialog.ap-mail');
+  await proofBox.locator('[data-send]').click();
+  await proofBox.locator('[autocomplete=one-time-code]').fill('123456');
+  await proofBox.locator('button[type=submit]').click();
   await dialog.locator('input[type=text]').fill('A'.repeat(40));
   await dialog.locator('input[type=checkbox]').check();
   await dialog.locator('button[type=submit]').click();

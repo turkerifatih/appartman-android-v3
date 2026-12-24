@@ -148,6 +148,23 @@ class WorkspaceManager(context: Context) {
             .putString("source_$number", installation).putString("file_$number", fileId).commit()
     }
 
+    @Synchronized
+    fun bindGuestDirectory(number: String, building: String): Boolean {
+        val guest = active as? WorkspaceIdentity.Guest ?: return false
+        if (guest.localBuildingNo != number) return false
+        requireUuid(building, "Yapı")
+        val key = "directory_" + digest(identityKey(guest))
+        val saved = migrationPrefs.getString(key, null)
+        return if (saved == null) migrationPrefs.edit().putString(key, building.lowercase()).commit()
+            else saved == building.lowercase()
+    }
+
+    fun publicDirectory(identity: WorkspaceIdentity): String = when (identity) {
+        is WorkspaceIdentity.Account -> identity.buildingId
+        is WorkspaceIdentity.Guest -> migrationPrefs.getString("directory_" + digest(identityKey(identity)), null)
+            ?: error("Önce yapı bilgilerini kaydedin.")
+    }
+
     internal fun matchesPromotedFile(identity: WorkspaceIdentity.Account, fileId: String): Boolean =
         fileId.isNotBlank() && storageIdentity(identity) is WorkspaceIdentity.Guest &&
             migrationPrefs.getString("file_${identity.localBuildingNo}", null) == fileId

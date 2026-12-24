@@ -48,9 +48,21 @@ internal class OperationNotifications(private val context: Context) {
 
     fun post(event: String) {
         val message = events[event] ?: return
-        if (!enabled()) return
+        val title = when (event) {
+            "test" -> "Deneme bildirimi"
+            "dues" -> "Aidat işlemleri"
+            "fees" -> "Gecikme tazminatı"
+            "backup", "backup_failed" -> "Otomatik yedek"
+            else -> "İşlem özeti"
+        }
+        postMessage(title, message, if (event == "test") 343 else if (event.startsWith("backup")) 341 else 342)
+    }
+
+    fun postMessage(title: String, message: String, id: Int, news: String? = null): Boolean {
+        if (!enabled()) return false
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        val open = PendingIntent.getActivity(context, 0, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+        if (news != null) intent.putExtra("news", news)
+        val open = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val logo = BitmapFactory.decodeResource(context.resources, R.drawable.notification_building)
         val picture = Bitmap.createBitmap(logo.width, logo.height, Bitmap.Config.ARGB_8888)
         Canvas(picture).apply {
@@ -58,12 +70,15 @@ internal class OperationNotifications(private val context: Context) {
             drawBitmap(logo, 0f, 0f, null)
         }
         val notification = NotificationCompat.Builder(context, channel)
-            .setSmallIcon(R.drawable.ic_notification).setColor(0xFF65458C.toInt())
-            .setLargeIcon(picture).setContentTitle("APPartman").setContentText(message)
-            .setStyle(NotificationCompat.BigPictureStyle().bigPicture(picture).setSummaryText(message))
+            .setSmallIcon(R.drawable.ic_notification)
+            .setLargeIcon(picture).setContentTitle(title).setContentText(message)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
-        try { manager?.notify(if (event == "test") 343 else if (event.startsWith("backup")) 341 else 342, notification) }
-        catch (_: SecurityException) { /* Permission may be revoked while posting. */ }
+        return try {
+            val service = manager ?: return false
+            service.notify(news, id, notification)
+            true
+        } catch (_: SecurityException) { false }
     }
 }

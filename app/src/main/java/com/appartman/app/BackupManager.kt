@@ -15,7 +15,7 @@ class BackupManager(
     private val workspaces: WorkspaceManager
 ) {
     // This URI is only the user's SAF permission root, not a data namespace.
-    // Actual files are placed below a distinct account/building or guest directory.
+    // Actual files are placed below a single permanent building UUID.
     private val prefs = context.getSharedPreferences("appartman_storage_permissions_v1", Context.MODE_PRIVATE)
 
     fun setTreeUri(uri: Uri) { prefs.edit().putString(KEY_TREE_URI, uri.toString()).apply() }
@@ -33,43 +33,34 @@ class BackupManager(
         return DocumentFile.fromTreeUri(context, uri) ?: error("Seçilen klasöre erişilemiyor.")
     }
 
-    private fun publicPath(identity: WorkspaceManager.WorkspaceIdentity): List<String> = when (identity) {
-        is WorkspaceManager.WorkspaceIdentity.Guest ->
-            listOf("Misafir", digest(identity.installationId), identity.localBuildingNo)
-        is WorkspaceManager.WorkspaceIdentity.Account ->
-            listOf(digest(identity.userId), identity.localBuildingNo)
-    }
-
     fun backupDisplayPath(): String =
-        "Telefon/APPartman/" + publicPath(workspaces.storageIdentity(workspace().identity)).joinToString("/") + "/Yedekler"
+        "Telefon/APPartman/" + workspaces.publicDirectory(workspace().identity) + "/Yedekler"
 
-    /** Only read the former account path for the same account and building. */
     @Synchronized
     private fun scopedRoot(): DocumentFile {
-        val identity = workspaces.storageIdentity(workspace().identity)
+        val active = workspace().identity
+        val id = workspaces.publicDirectory(active)
         val base = root()
-        val parts = publicPath(identity)
-        val parent = parts.dropLast(1).fold(base, ::ensureDirectory)
-        val localRoot = ensureDirectory(parent, parts.last())
-        val migrationKey = when (identity) {
-            is WorkspaceManager.WorkspaceIdentity.Guest ->
-                "guest_" + digest(identity.installationId) + "_" + identity.localBuildingNo
-            is WorkspaceManager.WorkspaceIdentity.Account ->
-                "flat_v1_" + digest(localRoot.uri.toString()) + "_" + digest(identity.buildingId)
-        }
+        val localRoot = ensureDirectory(base, id)
+        val identity = workspaces.storageIdentity(active)
+        val migrationKey = "by_uuid_" + digest(localRoot.uri.toString() + "|" + identity)
         if (!prefs.getBoolean(migrationKey, false)) {
+            fun copyFrom(source: DocumentFile?) {
+                if (source != null && source.isDirectory && source.uri != localRoot.uri)
+                    copyDirectoryContents(source, localRoot)
+            }
             when (identity) {
-                is WorkspaceManager.WorkspaceIdentity.Guest ->
-                    copyDirectoryContents(parent, localRoot, identity.localBuildingNo)
+                is WorkspaceManager.WorkspaceIdentity.Guest -> {
+                    val old = base.findFile("Misafir")?.findFile(digest(identity.installationId))
+                    copyFrom(old?.findFile(identity.localBuildingNo))
+                    if (identity.localBuildingNo == "YAPI-0001") copyFrom(old)
+                }
                 is WorkspaceManager.WorkspaceIdentity.Account -> {
-                    val oldAccount = base.findFile("Hesaplar")?.findFile(parts.first())
-                    // Prefer the most recent YAPI folder over the older hashed layout.
-                    for (name in listOf(identity.localBuildingNo, digest(identity.buildingId))) {
-                        val source = oldAccount?.findFile(name) ?: continue
-                        if (source.isDirectory && source.uri != localRoot.uri) {
-                            copyDirectoryContents(source, localRoot)
-                        }
-                    }
+                    val hash = digest(identity.userId)
+                    copyFrom(base.findFile(hash)?.findFile(identity.localBuildingNo))
+                    val old = base.findFile("Hesaplar")?.findFile(hash)
+                    copyFrom(old?.findFile(identity.localBuildingNo))
+                    copyFrom(old?.findFile(digest(identity.buildingId)))
                 }
             }
             prefs.edit().putBoolean(migrationKey, true).apply()

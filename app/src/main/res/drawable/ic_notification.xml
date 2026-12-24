@@ -1,0 +1,6 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <!-- Opaque silhouette and transparent windows stay legible at status-bar size. -->
+    <path android:fillColor="#FFFFFFFF" android:fillType="evenOdd"
+        android:pathData="M1,9 L15,1 L23,7 L23,9 L15,4 L1,12 Z M2,13 L14,6 L14,22 L10,22 L10,18 L7,18 L7,22 L2,22 Z M4,14 v2 h2 v-2 Z M8,12 v2 h2 v-2 Z M11,10 v2 h2 v-2 Z M11,14 v2 h2 v-2 Z M16,6 L22,10 L22,22 L16,22 Z M18,12 v2 h2 v-2 Z M18,16 v2 h2 v-2 Z"/>
+</vector>

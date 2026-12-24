@@ -235,9 +235,9 @@ class SessionVerifier(
     }
 
     companion object {
-        private const val PROJECT_URL = "https://odsqjtjqodkwfvnwehus.supabase.co"
+        internal const val PROJECT_URL = "https://odsqjtjqodkwfvnwehus.supabase.co"
         // Publishable key only. Never place a Supabase secret/service_role key in Android.
-        private const val PUBLISHABLE_KEY = "sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi"
+        internal const val PUBLISHABLE_KEY = "sb_publishable_V3u8C_URw51ovLzvNU8uzQ_ncZmykfi"
         private const val MAX_RESPONSE_CHARS = 256 * 1024
         private const val KEY_USER_ID = "last_verified_user_id"
         private const val KEY_BUILDING_ID = "last_verified_building_id"

@@ -75,8 +75,24 @@ class MainActivity : ComponentActivity() {
         callback?.onReceiveValue(uris.toTypedArray())
     }
 
+    internal val pendingNews = java.util.concurrent.atomic.AtomicReference("")
+
+    private fun readNews(intent: Intent) {
+        val id = intent.getStringExtra("news") ?: return
+        if (runCatching { java.util.UUID.fromString(id).toString() }.getOrNull() != id) return
+        intent.removeExtra("news")
+        pendingNews.set(id)
+        if (::webView.isInitialized) webView.evaluateJavascript("window.APNews?.check()", null)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        readNews(intent)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        readNews(intent)
         notifications.createChannel()
         WindowCompat.setDecorFitsSystemWindows(window, true)
         // 3.3.0: Uygulama açılışında hiçbir eski/ortak çalışma alanı otomatik etkinleştirilmez.
