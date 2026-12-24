@@ -54,17 +54,47 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
   assert.equal(await p.evaluate(([neighborhood,street])=>formatBuildingAddress({neighborhood,street,streetType:'Sokak'}),[n,r]),expected);
  }
  await p.evaluate(()=>openAppTests());assert.equal(await p.locator('.ap-test-sheet,#apAdminEntry').count(),0);
- admin=true;await p.evaluate(()=>renderSettingsPage());await p.waitForSelector('#apAdminEntry button');
  const shot=async name=>{if(process.env.AP_SHOTS)await p.screenshot({path:process.env.AP_SHOTS+'/'+name+'.png'});};
- for(const [width,height] of [[320,480],[390,844],[360,640]]){
-  await p.setViewportSize({width,height});await p.locator('#apAdminEntry button').scrollIntoViewIfNeeded();
+ const sizes=[[320,480],[340,625],[360,740],[375,765],[390,844],[412,915],[360,640]];
+ const settingsLayout=()=>p.evaluate(()=>{
+  const app=document.getElementById('app');app.scrollTop=0;
+  const cards=[...document.querySelectorAll('.ap-settings-seven .settings-category:not(#apAdminEntry)')];
+  const bottom=document.getElementById('nv').getBoundingClientRect().top;
+  return {
+   bottom,scroll:app.scrollHeight-app.clientHeight,
+   panel:document.getElementById('apAdminEntry')?.getBoundingClientRect().top,
+   positions:cards.map(card=>{
+    const {top,bottom}=card.getBoundingClientRect();
+    const text=card.querySelector('.settings-category-title').parentElement.getBoundingClientRect();
+    const button=card.querySelector('button');
+    return {top,bottom,fits:text.top>=top&&text.bottom<=bottom&&button.scrollWidth<=button.clientWidth+1};
+   })
+  };
+ });
+ const normal=[];
+ for(const [width,height] of sizes){
+  await p.setViewportSize({width,height});
+  const {positions,bottom,scroll,panel}=await settingsLayout();
+  assert.equal(panel,undefined);assert.equal(scroll,0);assert.equal(positions.length,7);
+  assert(positions.every(c=>c.fits),JSON.stringify({width,height,positions}));
+  assert(bottom-positions.at(-1).bottom<=18&&positions.at(-1).bottom<=bottom);
+  normal.push(positions);await shot('user'+width);
+ }
+ admin=true;await p.evaluate(()=>renderSettingsPage());await p.waitForSelector('#apAdminEntry button');
+ for(const [index,[width,height]] of sizes.entries()){
+  await p.setViewportSize({width,height});
+  const {positions,bottom,scroll,panel}=await settingsLayout();
+  assert.deepEqual(positions,normal[index]);assert(panel>=bottom&&scroll>0);
+  await shot('admin'+width);
+  await p.evaluate(()=>{const app=document.getElementById('app');app.scrollTop=app.scrollHeight;});
   assert(await p.evaluate(()=>{
    const rect=s=>document.querySelector(s).getBoundingClientRect();
-   return document.querySelectorAll('.settings-page .settings-category').length===8 &&
-   rect('#apAdminEntry').bottom<=rect('#nv').top+1 && rect('.page-back').right<=rect('#apBell').left+1;
+   return rect('#apAdminEntry').width===rect('.settings-category').width &&
+    rect('#apAdminEntry').bottom<=rect('#nv').top-8 && rect('.page-back').right<=rect('#apBell').left+1;
   }));
   await shot('settings'+width);
  }
+ console.log('PASS seven shared cards, no clipping, scroll-only admin panel at',sizes.length,'viewport sizes');
  await p.click('#apAdminEntry button');await p.waitForSelector('#newsTitle');await shot('panel');
  const dialog=p.locator('#apNews'),click=t=>dialog.getByText(t,{exact:false}).first().click();
  const back=()=>p.evaluate(()=>window.__appBack());
