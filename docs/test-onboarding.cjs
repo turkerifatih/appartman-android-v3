@@ -312,6 +312,66 @@ async function test(browser,mode){
    document.querySelector('#apSystemSyncState').textContent==='Son eşitleme başarılı',null,{timeout:6000});
   assert.equal(cloud.revision,expectedRevision+1);
   console.log('PASS Android resume updates the open sync status without another revision');
+  const movement=(id,a)=>({id,d:'2026-12-25',t:1,type:'gelir',a,cat:'Kira',desc:'Deneme <i>hareket</i>'});
+  cloud.data.tx.push(movement('other',3));cloud.revision++;
+  await p.evaluate(t=>{S.tx.push(t);save();return APPartmanSync.syncNow()},movement('mine',2));
+  await p.click('#apReviewConflict');
+  const conflict=p.locator('dialog.ap-conflict');
+  await conflict.locator('input[value=merge]').waitFor();
+  assert.equal(await conflict.locator('li i').count(),0);
+  assert.equal(await conflict.locator('li').count(),2);
+  assert.equal(await conflict.locator('[data-apply]').isDisabled(),true);
+  await back();await conflict.waitFor({state:'detached'});
+  assert.equal(cloud.data.tx.at(-1).id,'other');
+  await p.click('#apSystemSyncButton');
+  await conflict.locator('input[value=merge]').check();
+  assert.equal(await conflict.locator('[data-apply]').isDisabled(),true);
+  await conflict.locator('input[type=checkbox]').check();
+  for(const [width,height] of [[320,480],[390,810],[360,640]]){
+   await p.setViewportSize({width,height});
+   assert(await conflict.evaluate(d=>d.scrollWidth<=d.clientWidth+1&&d.getBoundingClientRect().top>0&&
+    d.querySelector('footer').getBoundingClientRect().bottom<=innerHeight&&
+    d.querySelector('.ap-kvkk-text').clientHeight>70));
+  }
+  if(process.env.AP_CONFLICT_SHOT)await p.screenshot({path:process.env.AP_CONFLICT_SHOT});
+  await conflict.locator('[data-apply]').click();await conflict.waitFor({state:'detached'});
+  assert.equal(cloud.data.tx.at(-1).id,'mine');
+  assert.equal(cloud.data.tx.at(-2).id,'other');
+  assert.equal(await p.locator('#apReviewConflict').isVisible(),false);
+  await p.evaluate(()=>{cl();tab='ozet';R()});
+  assert.match(await balance.textContent(),/21,00/);
+  console.log('PASS compare, Android back, reopen, consent, merge and balance at three screen sizes');
+  // Exercise whole-version resolution with the Android backup facade.
+  cloud.data.tx[0].a=12;cloud.revision++;
+  await p.evaluate(()=>{
+   window.savedCopies={};
+   Object.assign(window.AppartmanBridge,{
+    hasBackupFolderAccess:()=>true,
+    saveBackup:(id,json,name)=>window.__APPartmanNativeResolve(id,true),
+    publishBackup:(id,json,name)=>{window.savedCopies[name]=json;window.__APPartmanNativeResolve(id,true);},
+    readBackup:(id,name)=>window.__APPartmanNativeResolve(id,window.savedCopies[name])
+   });
+   tab='ayar';R();openSystemSettings();
+   S.tx[0].a=10;save();return APPartmanSync.syncNow();
+  });
+  for(const [width,height] of [[320,480],[390,810],[360,640]]){
+   await p.setViewportSize({width,height});
+   assert(await p.locator('.ap-system-sheet').evaluate(panel=>{
+    panel.scrollTop=0;
+    const top=panel.getBoundingClientRect().top,close=panel.querySelector('.ap-system-close');
+    const visible=close.getBoundingClientRect().top>=top;
+    panel.scrollTop=panel.scrollHeight;
+    return visible&&top>=39&&panel.lastElementChild.getBoundingClientRect().bottom<=panel.getBoundingClientRect().bottom+1;
+   }));
+  }
+  await p.click('#apReviewConflict');
+  await conflict.locator('input[value=cloud]').check();
+  assert.equal(await conflict.locator('input[value=merge]').count(),0);
+  await conflict.locator('input[type=checkbox]').check();
+  await conflict.locator('[data-apply]').click();
+  await conflict.waitFor({state:'detached'});
+  assert.deepEqual(await p.evaluate(()=>[S.tx[0].a,validateAppBackupPayload(JSON.parse(Object.values(window.savedCopies)[0])).data.apt.tx[0].a]),[12,10]);
+  console.log('PASS short-screen settings panel, whole cloud selection and validated backup');
   await p.close();return;
  }
  await menu();await p.evaluate(()=>closeDrawer());

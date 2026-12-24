@@ -38,3 +38,15 @@ Gerçek cihaz testleri yapılmadan bu kaynak paketi üretim sürümü olarak kab
 4. Android 13 ve üzerinde bildirim iznini reddederek ve ayrı kurulumda kabul ederek deneyin. Android 8 ve üzerinde kanalı kapatıp açın. Gerçek otomatik yedeklemeden sonra küçük simgeyi, açılır görseli ve bildirime dokununca uygulamaya dönüşü kontrol edin. Sanal tarih bildirim üretmez.
 
 5. Sistem Ayarları içinden bildirim testini çalıştırın. E-posta onayı ve şifre yenileme için farklı e-postalarda gelen en son kodu kullanın. Geçersiz kodla şifre değişmemeli.
+
+## İki cihazda çakışma kontrolü
+
+- Her iki telefona da çakışma ekranını içeren sürümü kurun. Ayrı bir deneme yapısında aynı hesapla eşitleyin. Başlangıç bakiyesinin ve hareketlerin aynı olduğunu doğrulayın.
+- İkinci telefonu çevrimdışı bırakın. İlk telefona 3 TL, ikinciye 2 TL belgesiz gelir ekleyin. İlk kayıt buluta ulaştıktan sonra ikinci telefonu çevrimiçi yapın.
+- Sistem Ayarları → Senkronizasyon → Çakışmayı incele bölümünde iki hareketi karşılaştırın. Geri ve Daha sonra seçenekleriyle çıkınca iki sürüm de korunmalı. Tekrar açın ve onay kutusunu işaretlemeden işlem yapılamadığını doğrulayın.
+- İkisini birleştir seçeneğini onaylayın. Her iki cihazda da başlangıca göre 5 TL artış ve her hareketten tek kayıt olmalı. Tekrar eşitleme revizyonu artırmamalı.
+- Ayrı bir denemede aynı hareketi iki farklı şekilde düzenleyin. Birleştirme sunulmamalı. Her sürüm seçimini ayrı ayrı deneyin. Yedekler klasöründeki çakışma kopyasında değiştirilen sürümü ve belgelerini kontrol edin. Klasör izni yoksa veya karşılaştırma sırasında yeni kayıt girilirse değişiklik uygulanmamalı.
+
+## Sonraki bildirim düzenlemesi
+
+- [ ] Soldaki genel bina simgesini aynı ölçüde APPartman logosuyla değiştirin. Android küçük simgesinin tek renkli saydam maskesini, logonun küçük boyutta okunabilirliğini ve açılır bildirimde ikinci kez görünmemesini gerçek cihazda kontrol edin.

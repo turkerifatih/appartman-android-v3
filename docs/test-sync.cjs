@@ -5,6 +5,11 @@ const resume=activity.match(/override fun onResume\(\) \{([\s\S]+?)\n    \}/)[1]
 const script=resume.match(/evaluateJavascript\("([^"]+)", null\)/)[1];
 const androidResume=d=>vm.runInNewContext(script,{Event,window:{dispatchEvent:e=>d.events[e.type]()}});
 const code=html.match(/<script id="ap33-local-cloud-sync">([\s\S]*?)<\/script>/)[1];
+const fragment=(a,b)=>html.slice(html.indexOf(a),html.indexOf(b,html.indexOf(a)));
+const backupCode=fragment('const BACKUP_FORMAT=', 'function downloadBackupSnapshot')+
+ fragment('async function apWalkDocumentRefs','async function prepareBackupPayload(')+
+ fragment('function validateAppBackupPayload','async function selectAppBackup')+
+ fragment('const AP_DOCUMENT_FIELDS=', 'window.__APPartmanSerializeState=');
 const bid='33333333-3333-4333-8333-333333333333';
 let row,drop=false,delay,uploads=0,keys=[],docs=new Map();
 function device(fresh=false){
@@ -45,7 +50,7 @@ function device(fresh=false){
    if(drop){drop=false;throw new TypeError('lost reply')}
    return Response.json(uploads);
   }};
- c.window=c;vm.runInNewContext(code,c);timers.clear();
+ c.window=c;vm.runInNewContext(backupCode+code,c);timers.clear();
  return {state,c,kv,files,ws,timers,events,sync:c.APPartmanSync.syncNow,async flush(){for(const t of [...timers]){timers.delete(t);await t()}}};
 }
 async function ok(d,opt){const r=await d.sync(opt);assert.equal(r.status,'success',r.message)}
@@ -144,5 +149,86 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  assert.equal(uploads,4);
  console.log('PASS conflicting edits stay separate, no repeated automatic conflict checks');
  console.log('PASS idle home 11→15, revision-only check, draft guard, resume and no duplicate upload');
+ const tx=(id,a=5)=>({id,type:'gelir',d:'2026-12-25',a});
+ const makePair=async()=>{
+  row=null;uploads=0;drop=false;docs.clear();
+  const left=device(),right=device(true);
+  left.state.pays=[];left.state.tx=[tx('base',15)];
+  await ok(left);await ok(right);
+  left.state.tx.push(tx('mobile',2));right.state.tx.push(tx('server',3));
+  await ok(right);await fail(left,/Çakışma/);
+  return [left,right];
+ };
+ const inspect=async d=>{const result=await d.sync({review:true});assert.equal(result.status,'conflict',result.message);return result;};
+ const resolve=(r,choice)=>({ticket:r.ticket,confirmed:true,resolve:choice});
+ let [d1,d2]=await makePair();
+ let r=await inspect(d1);
+ assert(r.canMerge&&r.canReplace);assert.equal(r.cloud.changes.length,1);
+ await fail(d1,/güncel/,{...resolve(r,'merge'),confirmed:false});
+ await ok(d1,resolve(r,'merge'));await ok(d2);await ok(d1);
+ assert.equal(row.data.tx.reduce((n,t)=>n+t.a,0),20);
+ assert.equal(d2.state.tx.length,3);assert.equal(uploads,3);
+ assert(!d1.c.APPartmanSync.getStatus().conflictRevision);
+ await fail(d1,/değişti/,resolve(r,'merge'));
+ [d1,d2]=await makePair();r=await inspect(d1);
+ drop=true;await fail(d1,/lost/,resolve(r,'merge'));await ok(d1);
+ assert.equal(d1.state.tx.length,3);assert.equal(uploads,3);
+ [d1,d2]=await makePair();r=await inspect(d1);
+ d2.state.tx.push(tx('new',8));await ok(d2);
+ await fail(d1,/güncel/,resolve(r,'merge'));assert.equal(d1.state.tx.length,2);
+ r=await inspect(d1);d1.state.tx[0].a=17;
+ await fail(d1,/güncel/,resolve(r,'device'));
+ assert.equal((await inspect(d1)).canMerge,false,'edits cannot be auto-merged');
+ d1.state.tx.shift();assert.equal((await inspect(d1)).canMerge,false,'deleted rows cannot reappear');
+ [d1,d2]=await makePair();d1.state.tx[1].a=3;
+ assert.equal((await inspect(d1)).canMerge,false,'potential duplicate');
+ d1.state.tx[1]=tx('server',4);assert.equal((await inspect(d1)).canMerge,false,'same ID');
+ d1.state.tx[1]=tx('new',4);d1.state.cfg.buildingName='edited';
+ assert.equal((await inspect(d1)).canMerge,false,'settings changed');
+ d1.c.role='viewer';r=await inspect(d1);assert(!r.canReplace&&!r.canMerge);
+ await fail(d1,/sahibi/,resolve(r,'device'));await fail(d1,/birleştirilemiyor/,resolve(r,'merge'));
+ console.log('PASS merge, lost reply, stale review, no double use, duplicate, delete, edit and permissions');
+ const backups=d=>{
+  const saved=new Map(),storage=d.c.AppartmanBackup;
+  Object.assign(storage,{hasBackupFolderAccess:()=>true,saveBackup:async()=>{},publishBackup:async(json,name)=>saved.set(name,json),readBackup:async name=>saved.get(name)});
+  return saved;
+ };
+ const withDoc=(d,id)=>{
+  d.state.tx[1].docDataRef={id,storage:'app-private',mime:'image/png',size:3};
+  d.files.set(id,'data:image/png;base64,YWJj');
+ };
+ [d1,d2]=await makePair();withDoc(d1,'localDoc');
+ d1.kv.appartman_projects_v1='[{"title":"Proje"}]';
+ r=await inspect(d1);assert(!r.canMerge);
+ const localCopies=backups(d1),bridge=d1.c.AppartmanBackup;
+ bridge.hasBackupFolderAccess=()=>false;
+ await fail(d1,/klasörüne/,resolve(r,'cloud'));assert.equal(d1.state.tx[1].id,'mobile');
+ bridge.hasBackupFolderAccess=()=>true;
+ const read=bridge.readBackup;bridge.readBackup=async()=>'bad';
+ await fail(d1,/doğrulanamadı/,resolve(r,'cloud'));assert.equal(d1.state.tx[1].id,'mobile');
+ bridge.readBackup=read;
+ const result=await d1.sync(resolve(r,'cloud'));assert.equal(result.status,'success',result.message);
+ assert.equal(d1.state.tx[1].id,'server');assert.equal(uploads,2);
+ const copy=JSON.parse(localCopies.get(result.backup)).data;
+ assert.equal(copy.projects[0].title,'Proje');assert.equal(copy.documents[0].data,d1.files.get('localDoc'));
+ bridge.savePrivateDocument=async(id,data)=>{d1.files.set(id,data);return {id}};
+ await d1.c.__APPartmanRestoreBackupDocuments(copy.documents,result.backup);
+ await d1.c.__APPartmanAttachRestoredDocumentRefs(copy.apt);
+ assert.notEqual(copy.apt.tx[1].docDataRef.id,'localDoc');
+ assert.equal(d1.files.get(copy.apt.tx[1].docDataRef.id),d1.files.get('localDoc'));
+ assert.equal(copy.apt.tx[1].id,'mobile');assert.equal(copy.workspace.buildingId,bid);
+ [d1,d2]=await makePair();withDoc(d2,'remoteDoc');await ok(d2);
+ const remoteCopies=backups(d1);r=await inspect(d1);
+ const remoteBlob=docs.get('remoteDoc');docs.delete('remoteDoc');
+ await fail(d1,/Belge/,resolve(r,'device'));assert.equal(row.data.tx[1].id,'server');docs.set('remoteDoc',remoteBlob);
+ await ok(d1,resolve(r,'device'));assert.equal(row.data.tx[1].id,'mobile');
+ const remoteCopy=JSON.parse([...remoteCopies.values()][0]).data;
+ assert.equal(remoteCopy.documents[0].data,d2.files.get('remoteDoc'));assert.equal(remoteCopy.apt.tx[1].id,'server');
+ [d1,d2]=await makePair();backups(d1);r=await inspect(d1);
+ const readSaved=d1.c.AppartmanBackup.readBackup;
+ d1.c.AppartmanBackup.readBackup=async name=>{d2.state.tx.push(tx('concurrent',8));await ok(d2);return readSaved(name)};
+ await fail(d1,/Bulut değişti/,resolve(r,'cloud'));assert.equal(d1.state.tx[1].id,'mobile');
+ assert.equal(row.data.tx.at(-1).id,'concurrent');
+ console.log('PASS cloud and device choices, projects, local/remote document backups, missing permission, readback mismatch and concurrent write');
  console.log('PASS sync: two clients, no-op/loop, schema, projects, documents, authorization, conflicts, offline/retry, edits in flight');
 })().catch(e=>{console.error(e);process.exitCode=1});

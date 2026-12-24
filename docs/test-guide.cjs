@@ -13,6 +13,9 @@ const body=Buffer.from(html.match(/const AP_GUIDE_HTML_BASE64='([^']+)'/)[1],'ba
   await p.fill('#q','KVKK');await p.waitForSelector('.item:visible');
   await p.click('[data-view=help]');await p.fill('#q','devir');
   await p.waitForSelector('.faqi:visible');assert.ok(await p.locator('.faqi:visible').count()>=2);
+  await p.fill('#q','çakışma');
+  await p.waitForSelector('.faqi:visible');
+  assert.match(await p.locator('.faqi:visible').first().textContent(),/İkisini birleştir/);
   assert.deepEqual(errors,[]);
   console.log('PASS guide images, sections, footer, search, help and transfer FAQ');
  }finally{await browser.close()}
