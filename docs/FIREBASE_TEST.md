@@ -20,9 +20,15 @@ GitHub Actions bu geliştirme dalında `AP_GSERVICES_ANDROID_TEST` adlı depo s�
 - Zamanlanmış kayıtlar ve geçici hatalar dakika başında denetlenir. Duyuru iptali, okunma, teslim kaydı, geçersiz oturum ve bildirim izni kapalı cihazlar filtrelenir. Kayıttan önceki duyurular için yeni FCM sinyali üretilmez.
 - Yetkili veritabanı operatörü yalnızca yapılandırmayı sınamak için `select app_private.fcm_dispatch(true)` çalıştırabilir. Dönen istek kimliği ile `net._http_response` sonucu kontrol edilir. Bu işlem Google'a validate_only isteği iletir. Gerçek cihaza mesaj göndermez.
 
+## Güncelleme ve imza
+
+GitHub Actions’ın geçici debug sertifikası her çalıştırmada değişebilir. İmzalama girdisi olan GitHub ZIP’indeki APK’yı telefona kurmayın. Dağıtılacak TEST dosyasının paket adı `com.appartman.app.v3test` olmalıdır. Sabit TEST sertifikasının SHA-256 parmak izi `426e70304f15adb65371464d7ed98032075710b0ac105ab68d664dcdace47af2`. Dağıtımdan önce `apksigner verify --print-certs` ile kontrol edin.
+
+Önceden geçici imzalı bir APK kurulduysa orijinal imza anahtarı olmadan üzerine güncelleme yapılamaz. Uygulamayı kaldırmak yerel verileri siler. Önce misafir verilerini bir hesaba bağlayın, her yapının eşitlemesini ve hesap erişimini doğrulayın. Yedekleri ve belgeleri telefonun uygulama dışındaki güvenli bir konumuna kopyalayıp açılabildiklerini kontrol edin. Bunları yapamıyorsanız uygulamayı kaldırmayın. Yeni kurulumda aynı hesapla girin ve bulut kayıtlarını kontrol edin. Eski yedekleri güncel verinin üzerine geri yüklemeyin.
+
 ## Fatih'in telefonunda deneme
 
-1. İmzalı TEST APK'sını mevcut TEST uygulamasının üzerine kurun. Bildirim iznini açın ve sistem yöneticisi hesabıyla oturum açın.
+1. Yalnızca aynı TEST sertifikasını taşıyan kurulumların üzerine sabit imzalı TEST APK’sını kurun. Bildirim iznini açın ve sistem yöneticisi hesabıyla oturum açın.
 2. Ayarlar → Yönetim Paneli → Bildirim Merkezi → **Bu telefonda FCM denemesi** yolunu açın. Cihaz kaydı bekleniyorsa uygulamayı çevrimiçi ve açık tutup yaklaşık bir dakika sonra **Durumu yenile** seçeneğine dokunun.
 3. **Bu telefona gönder** seçeneğine bir kez dokunun. İlk denemeyi uygulama açıkken yapın. Firebase’in kabulü, telefonun aldığına dair onay ve Android’in bildirim göstermesi ayrı aşamalardır. Telefon onayı sinyalin yetkili uygulamaya ulaştığını gösterir. Bildirimin ekranda belirdiğini ayrıca kontrol edin.
 4. En az 30 saniye sonra tekrarlayıp uygulamayı ana ekran tuşuyla arka plana alın. Zorla durdurma, pil kısıtlaması veya Google Play hizmetlerinin yokluğu teslimatı engelleyebilir. Uygulamaya dönüp durumu yenileyin.

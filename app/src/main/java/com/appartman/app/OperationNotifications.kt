@@ -7,9 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.BitmapFactory
-import android.graphics.Bitmap
-import android.graphics.Canvas
+import android.net.Uri
+import android.widget.RemoteViews
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
@@ -61,18 +60,23 @@ internal class OperationNotifications(private val context: Context) {
     fun postMessage(title: String, message: String, id: Int, news: String? = null): Boolean {
         if (!enabled()) return false
         val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-        if (news != null) intent.putExtra("news", news)
+        if (news != null) {
+            // PendingIntent identity does not include extras. Keep distinct announcements separate.
+            intent.data = Uri.Builder().scheme("appartman").authority("news").appendPath(news).build()
+            intent.putExtra("news", news)
+        }
         val open = PendingIntent.getActivity(context, id, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val logo = BitmapFactory.decodeResource(context.resources, R.drawable.notification_building)
-        val picture = Bitmap.createBitmap(logo.width, logo.height, Bitmap.Config.ARGB_8888)
-        Canvas(picture).apply {
-            drawColor(0xFF17263E.toInt())
-            drawBitmap(logo, 0f, 0f, null)
+        fun content(lines: Int) = RemoteViews(context.packageName, R.layout.notification_message).apply {
+            setTextViewText(R.id.notification_title, title)
+            setTextViewText(R.id.notification_body, message)
+            setInt(R.id.notification_body, "setMaxLines", lines)
         }
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_notification)
-            .setLargeIcon(picture).setContentTitle(title).setContentText(message)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(message))
+            .setContentTitle(title).setContentText(message)
+            .setStyle(NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(content(1))
+            .setCustomBigContentView(content(8))
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).build()
         return try {

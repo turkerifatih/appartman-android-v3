@@ -77,10 +77,16 @@ jobs:
       - name: Build FCM debug APK
         run: gradle --no-daemon -PapFcmTest=true assembleDebug
 
-      - name: Upload TEST APK
+      - name: Label intermediate APK for signing
+        run: |
+          mkdir -p signing-input
+          cp app/build/outputs/apk/debug/app-debug.apk signing-input/KURMAYIN-imzalama-icin.apk
+          echo "Bu APK geçici derleme imzalıdır. Telefonda yalnızca sabit imzalı TEST.apk dosyasını kullanın." > signing-input/OKU.txt
+
+      - name: Upload signing input
         uses: actions/upload-artifact@v4
         with:
-          name: APPartman-3.4.0-TEST
-          path: app/build/outputs/apk/debug/*.apk
+          name: APPartman-3.4.0-imzalama-icin
+          path: signing-input/
           if-no-files-found: error
           retention-days: 14

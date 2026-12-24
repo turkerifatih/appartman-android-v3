@@ -16,6 +16,8 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
   let json={};
   if(req.method()!=='OPTIONS'){
    if(action==='user')json=user;
+   if(action==='buildings')json=[{name:'Çınar Apartmanı',address:'Konak, İzmir',manager_name:'Esra Öz',status:'active',id:'1'},{name:'Mavi Evler',address:'Ankara',manager_name:'Ömer',id:'2'}];
+   if(action==='building_members')json=[];
    if(action==='profiles')json=[{platform_role:admin?'system_admin':'user'}];
    if(action==='my_news'){
     const {p_open}=req.postDataJSON();
@@ -34,7 +36,7 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
      assert.equal(p_data.snapshot,'check');assert.equal(p_data.audience,'self');
      rows.push({...p_data,planned:!!p_data.due,due:p_data.due||new Date().toISOString(),recipients:1,posted:0,blocked:0});
     }
-    if(p_cmd==='history')json=rows;
+    if(p_cmd==='history')json=rows.map(row=>({...row,opened:row.opened?1:0}));
     if(p_cmd==='cancel')Object.assign(rows.find(x=>x.id===p_data.id),{cancelled:true,planned:false});
    }
   }
@@ -52,11 +54,40 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
   assert.equal(await p.evaluate(([neighborhood,street])=>formatBuildingAddress({neighborhood,street,streetType:'Sokak'}),[n,r]),expected);
  }
  await p.evaluate(()=>openAppTests());assert.equal(await p.locator('.ap-test-sheet,#apAdminEntry').count(),0);
- admin=true;await p.evaluate(()=>renderSettingsPage());await p.click('#apAdminEntry button');
+ admin=true;await p.evaluate(()=>renderSettingsPage());await p.waitForSelector('#apAdminEntry button');
  const shot=async name=>{if(process.env.AP_SHOTS)await p.screenshot({path:process.env.AP_SHOTS+'/'+name+'.png'});};
- await shot('panel');
+ for(const [width,height] of [[320,480],[390,844],[360,640]]){
+  await p.setViewportSize({width,height});await p.locator('#apAdminEntry button').scrollIntoViewIfNeeded();
+  assert(await p.evaluate(()=>{
+   const rect=s=>document.querySelector(s).getBoundingClientRect();
+   return document.querySelectorAll('.settings-page .settings-category').length===8 &&
+   rect('#apAdminEntry').bottom<=rect('#nv').top+1 && rect('.page-back').right<=rect('#apBell').left+1;
+  }));
+  await shot('settings'+width);
+ }
+ await p.click('#apAdminEntry button');await p.waitForSelector('#newsTitle');await shot('panel');
  const dialog=p.locator('#apNews'),click=t=>dialog.getByText(t,{exact:false}).first().click();
  const back=()=>p.evaluate(()=>window.__appBack());
+ assert.equal(await dialog.locator('.news-tile').count(),3);
+ assert.equal(await p.locator('#app > #apNews').count(),1);
+ assert(await p.evaluate(()=>document.querySelector('#siteHeader').getBoundingClientRect().bottom<=document.querySelector('#newsTitle').getBoundingClientRect().top));
+ await click('Tüm Yapılar');await dialog.locator('.admin-row').first().waitFor();
+ assert.equal(await dialog.locator('.admin-row').count(),2);await shot('all');
+ await dialog.locator('input[type=search]').fill('cinar izmir');
+ assert.equal(await dialog.locator('.admin-row:visible').count(),1);
+ await dialog.locator('.admin-row:visible').click();await p.waitForSelector('.ap33-admin-readonly-banner');
+ assert.equal(await p.evaluate(()=>window.__AP_SYSTEM_ADMIN_READONLY&&S.cfg.buildingName),'Çınar Apartmanı');
+ await p.click('.ap33-admin-readonly-banner button');await dialog.locator('.admin-row').first().waitFor();
+ assert.equal(await p.evaluate(()=>!window.__AP_SYSTEM_ADMIN_READONLY&&S.cfg.buildingName),'Test Apartmanı');
+ await p.click('#siteHeader .page-back');await click('Test Merkezi');await dialog.locator('#apTestDate').waitFor();
+ await shot('tests');
+ for(const label of ['Giriş / Kayıt','Yapı Bilgileri','Yönetici Bilgileri']){
+  await dialog.getByRole('button',{name:label,exact:true}).click();
+  await p.waitForSelector('.ap33-preview-close');await back();
+  assert.equal(await p.evaluate(()=>!window.__AP_AUTH_PREVIEW_MODE&&S.cfg.buildingName),'Test Apartmanı');
+  await dialog.locator('#apTestDate').waitFor();
+ }
+ await back();
  await click('Bildirim Merkezi');await shot('center');
  await click('Bu telefonda FCM denemesi');await dialog.getByText('Bu telefon uzaktan', {exact:false}).waitFor();
  await click('Bu telefona gönder');await dialog.getByText('Firebase isteği kabul',{exact:false}).waitFor();
@@ -65,7 +96,14 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
  await back();await click('Yeni bildirim');
  const form=dialog.locator('form');
  assert.equal(await dialog.locator('#nt option').count(),9);
- await p.selectOption('#nt','2');
+ for(const selector of ['[name=audience]','[name=action]']){
+  await dialog.locator(selector).click();await p.waitForSelector('.app-select-sheet');
+  await back();assert.equal(await p.locator('.app-select-sheet').count(),0);
+ }
+ await p.click('#nt');await p.waitForSelector('.app-select-sheet');await shot('select');
+ await p.locator('.app-select-option').nth(2).click();
+ await p.click('#apBell');await dialog.getByText('Henüz bir duyuru yok.').waitFor();await back();
+ await p.evaluate(()=>document.getElementById('app').scrollTop=0);
  await shot('new');
  assert.equal(await form.locator('[name=action]').inputValue(),'settings');
  await form.locator('[name=body]').fill('<img onerror=alert(1)> Güvenli içerik');
@@ -82,12 +120,25 @@ const session={user,access_token:'test',refresh_token:'test',expires_at:41024448
  await dialog.getByText('Bildirim planlandı').waitFor();await back();
  await click('Planlananlar');await click('Planı iptal et');await click('İptali onayla');await dialog.getByText('Henüz kayıt yok.').waitFor();
  assert.equal(rows[1].cancelled,true);await back();await click('Gönderim geçmişi');await dialog.getByText('İptal edildi').waitFor();
- await back();await back();await back();
+ await dialog.locator('input[type=search]').fill('eslesmeyen');assert.equal(await dialog.locator('section:visible').count(),0);
+ await dialog.locator('input[type=search]').fill('guvenli');assert.equal(await dialog.locator('section:visible').count(),1);
+ assert.doesNotMatch(await dialog.innerText(),/undefined/);await shot('history');await back();await back();await back();
  await p.evaluate(()=>APNews.check());await p.click('#apBell');await click('Güvenli içerik');
- await dialog.locator('section img').waitFor();assert.ok(rows[0].opened);assert.equal(await p.textContent('#apBell b'),'');
- await click('Sistem Ayarları');await p.waitForSelector('.ap-system-sheet');
+ await p.waitForSelector('.ap-system-sheet');assert.ok(rows[0].opened);assert.equal(await p.textContent('#apBell b'),'');
  assert.equal(await p.locator('.ap-system-section:first-of-type .ap-system-sync-button').count(),2);
- await shot('system');
+ await shot('system');await back();
+ rows[0].action='none';await click('Güvenli içerik');await dialog.locator('section img').waitFor();
+ await back();await back();
+ for(const [action,selector] of [['buildings','.ap33-mb-card'],['guide','.guide-center-page']]){
+  rows[0].action=action;
+  await p.evaluate(id=>{window.AppartmanBridge={consumeNews(){const value=id;id='';return value;}};return APNews.check()},rows[0].id);
+  await p.waitForSelector(selector);await back();
+ }
+ rows[0].action='none';
+ await p.evaluate(id=>{window.AppartmanBridge={consumeNews(){const value=id;id='';return value;}};return APNews.check()},rows[0].id);
+ await dialog.getByRole('heading',{name:'Duyuru',exact:true}).waitFor();
+ await back();await back();
+ console.log('PASS shared header, safe navigation, search, select sheets, native and inbox destinations');
  assert.equal(await p.locator('#apSystemSyncUpgrade').count(),0);
  assert.deepEqual(errors,[]);console.log('PASS addresses, roles, templates, image, confirmation, schedule, cancellation, inbox, read, routing');
  }finally{await browser.close();}

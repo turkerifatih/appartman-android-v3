@@ -6034,6 +6034,9 @@ function renderSettingsPageBase(){
  ${item('Kullanım Kılavuzu ve Yardım Merkezi','Uygulama rehberi, sık sorulan sorular ve destek',note,"tab='guideCenter';sel=null;lastRenderedTab='';R();$('#app').scrollTop=0")}
  ${item('Sistem Ayarları','Bulut senkronizasyonu ve sistem log kayıtları',system,'openSystemSettings()')}
  </section>`;
+ const panelIcon='<svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 4-4 7-8 9-4-2-8-5-8-9V6zM8 12l3 3 5-6"/></svg>';
+ window.APNews?.mount(root,item('Yönetim Paneli','Bildirimler, tüm yapılar ve testler',panelIcon,''));
+
 }
 function apSystemTime(value){if(!value)return 'Henüz yok';try{return new Date(Number(value)).toLocaleString('tr-TR',{dateStyle:'short',timeStyle:'short'});}catch(_){return '—';}}
 function openSystemSettings(){
@@ -6655,6 +6658,8 @@ function R(){
   lastRenderedTab=tab;
  }
  theme();const root=$('#app');
+ if(tab==='newsPage')window.APNews?.render(root);
+ else window.APNews?.leave();
  if(tab==='menu')root.innerHTML=vPlaceholder('Menü','Alt menüdeki Menü düğmesiyle uygulama menüsünü açabilirsiniz.');
  else if(tab==='menuInfo'){if(drawerInfo==='Hakkında')renderAboutPage();else root.innerHTML=vPlaceholder(drawerInfo,'Bu bölüm hazırlanıyor.');}
  else if(tab==='yedek')renderBackupPage();
@@ -6776,7 +6781,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
  }
  function interceptSelectActivation(e){
   const sel=e.target&&e.target.closest&&e.target.closest('select');
-  if(!sel||sel.closest('#apNews'))return;
+  if(!sel)return;
   if(e.cancelable)e.preventDefault();
   e.stopPropagation();if(e.stopImmediatePropagation)e.stopImmediatePropagation();
   // Android yerel seçim panelini pointer/touch başlangıcında açabildiği için
@@ -6789,7 +6794,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
  document.addEventListener('click',interceptSelectActivation,true);
  document.addEventListener('keydown',function(e){
   if(e.key==='Escape'&&sheet){closeSelect();return;}
-  if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.tagName==='SELECT'&&!e.target.closest('#apNews')){
+  if((e.key==='Enter'||e.key===' ')&&e.target&&e.target.tagName==='SELECT'){
    e.preventDefault();openSelect(e.target);
   }
  },true);
@@ -6863,11 +6868,12 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   const ar=document.getElementById('autoRunOverlay');if(ar){if(ar.dataset.done==='1')ar.remove();return true;}
   const alert=document.getElementById('alertHost');if(alert&&alert.innerHTML.trim()){alert.innerHTML='';return true;}
   const confirm=document.getElementById('globalActionConfirm');if(confirm&&!confirm.hidden){confirm.querySelector('.gac-cancel')?.click();return true;}
-  const select=document.querySelector('.app-select-sheet');if(select){select.remove();return true;}
+  const select=document.querySelector('.app-select-sheet');if(select){select.querySelector('.app-select-cancel')?.click();select.remove();return true;}
   const month=document.getElementById('appMonthPicker');if(month){month.remove();return true;}
   const preview=document.getElementById('receiptPreviewOverlay')||document.getElementById('unitReportPreviewOverlay')||document.getElementById('appDocumentPreview');if(preview){preview.querySelector('#receiptPreviewClose,#unitReportClose,#appDocumentClose')?.click();if(preview.isConnected)preview.remove();return true;}
   const welcome=document.querySelector('.welcome-backdrop');
   if(welcome){
+   if(window.__AP_AUTH_PREVIEW_MODE&&welcome.querySelector('.ap33-preview-close')){window.__APPartmanClosePreview();return true;}
    const cancel=welcome.querySelector('#welcomeCancel,[data-cancel],.welcome-later:not(#ap33Offline)');
    if(cancel)cancel.click();else welcome.remove();
    return true;
@@ -6897,7 +6903,6 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
   return true;
  }
  function handleBack(){
-  if(window.APNews?.back())return true;
   if(document.querySelector('dialog.ap-tour[open]')){lastExitTap=0;return true;}
   const notice=document.querySelector('dialog.ap-kvkk[open]');
   if(notice){if(notice.dataset.busy||notice.hasAttribute("data-locked"))return true;notice.close();lastExitTap=0;return true;}
@@ -6909,6 +6914,7 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
    return true;
   }
   if(closeTopLayer()){lastExitTap=0;return true;}
+  if(window.APNews?.back()){lastExitTap=0;return true;}
   const parent=parentTab();
   if(parent){tab=parent==='__menu'?'ozet':parent;sel=null;R();const app=document.getElementById('app');if(app)app.scrollTop=0;if(parent==='__menu')openDrawer();lastExitTap=0;return true;}
   return requestExit();
@@ -6919,12 +6925,12 @@ document.addEventListener('change',e=>{if(e.target&&e.target.id==='decFiles'){co
 })();
 
 (function installPageBackButton(){
- const subPages=new Set(['ayar','guideCenter','projeler','yedek','reset','menuInfo','tahsilat','dosya','borc','borcEntry','autoDebt','autoDebtEdit','autoDebtArchive','borcHistory','borcEdit','lateFeeHub','lateFeeActive','lateFeeArchive','daire','cizelge','gg','rapor']);
+ const subPages=new Set(['newsPage','ayar','guideCenter','projeler','yedek','reset','menuInfo','tahsilat','dosya','borc','borcEntry','autoDebt','autoDebtEdit','autoDebtArchive','borcHistory','borcEdit','lateFeeHub','lateFeeActive','lateFeeArchive','daire','cizelge','gg','rapor']);
  const origR=R;
  R=function(){const r=origR.apply(this,arguments);
   document.querySelectorAll('.page-back').forEach(e=>e.remove());
   const h=document.getElementById('siteHeader');
-  if(h&&subPages.has(tab)){const b=document.createElement('button');b.type='button';b.className='page-back';b.setAttribute('aria-label','Geri');b.innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>Geri</span>';b.onclick=()=>{if(tab==='tahsilat'&&payScreen!=='home'){payScreen='home';payUnit='';payDebtId='';paySelectedIds=[];paySelectAcc='';R();return}const prev={guideCenter:'ayar',dosya:'ozet',borcEntry:'borc',autoDebt:'borc',autoDebtEdit:'autoDebt',autoDebtArchive:'autoDebt',borcHistory:'borcEntry',borcEdit:'borcEntry',lateFeeHub:'borc',lateFeeActive:'lateFeeHub',lateFeeArchive:'lateFeeHub',projeler:'__menu',yedek:'__menu',reset:'__menu',menuInfo:'__menu'};if(prev[tab]){const target=prev[tab];tab=target==='__menu'?'ozet':target;R();if(target==='__menu')openDrawer();return}if(tab==='borc'){tab='ozet';R();return}if(tab==='ayar'){tab='ozet';R();openDrawer();return}tab='ozet';R()};h.appendChild(b)}
+  if(h&&subPages.has(tab)){const b=document.createElement('button');b.type='button';b.className='page-back';b.setAttribute('aria-label','Geri');b.innerHTML='<svg viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg><span>Geri</span>';b.onclick=()=>{if(tab==='newsPage'){window.AppartmanHandleBack();return;}if(tab==='tahsilat'&&payScreen!=='home'){payScreen='home';payUnit='';payDebtId='';paySelectedIds=[];paySelectAcc='';R();return}const prev={guideCenter:'ayar',dosya:'ozet',borcEntry:'borc',autoDebt:'borc',autoDebtEdit:'autoDebt',autoDebtArchive:'autoDebt',borcHistory:'borcEntry',borcEdit:'borcEntry',lateFeeHub:'borc',lateFeeActive:'lateFeeHub',lateFeeArchive:'lateFeeHub',projeler:'__menu',yedek:'__menu',reset:'__menu',menuInfo:'__menu'};if(prev[tab]){const target=prev[tab];tab=target==='__menu'?'ozet':target;R();if(target==='__menu')openDrawer();return}if(tab==='borc'){tab='ozet';R();return}if(tab==='ayar'){tab='ozet';R();openDrawer();return}tab='ozet';R()};h.insertBefore(b,h.querySelector('#apBell'))}
   return r};
  R();
 })();
@@ -6957,8 +6963,6 @@ function commitPayment(rec,after){
 function archiveUnit(id){const u=S.units.find(x=>String(x.id)===String(id));if(!u)return;u.archived=true;u.archivedAt=td();discardAuditEvent('Daire arşivlendi','Daire '+(u.no||'—'));if(save()===false){u.archived=false;S.audit.pop();return}if(String(sel)===String(id))sel=null;cl();R();appToast('Daire arşivlendi.')}
 function renderSettingsPage(){
  renderSettingsPageBase();
- const root=$('#app');if(!root)return;
- window.APNews?.mount(root);
 }
 /* güvenlik ve otomatik yedek (yalnızca APK içinde) */
 function _bkName(tag){const d=new Date(),p=n=>String(n).padStart(2,'0');return 'appartman-'+tag+'-'+d.getFullYear()+p(d.getMonth()+1)+p(d.getDate())+'-'+p(d.getHours())+p(d.getMinutes())+'.json'}
@@ -7000,11 +7004,11 @@ function previewManagerScreen(){
  beginAuthScreenPreview();
  window.__APPartmanPreviewManager?.();
 }
-async function openAppTests(){if(!await window.APNews?.allowed())return;const active=!!window.__AP_TEST_DATE,shown=window.__AP_TEST_DATE||localISODate();$('#sh').innerHTML=`<div class="bk" onclick="cl()"></div><div class="sheet ap-test-sheet"><div class="ap-test-head"><div><h3>Test Merkezi</h3><p>Sanal tarih, sanal kullanıcı, uygulama sıfırlama ve kalıcı hata kayıtları</p></div><span class="ap-test-tag">APPartman 3.4.0 TEST</span></div>
+async function openAppTests(){if(!await window.APNews?.allowed())return;const active=!!window.__AP_TEST_DATE,shown=window.__AP_TEST_DATE||localISODate();window.APNews.toolsPage(`<p>APPartman 3.4.0 TEST</p>
  <div class="ap-test-card ap-screen-preview-card"><b>İlk Kurulum Ekran Önizlemesi</b><small>Gerçek uygulama tasarımlarını görüntüleyin. Giriş yapmış olsanız bile bu önizlemeler ilk kurulum ekranlarını açar. Tüm adres alanlarını elle doldurabilirsiniz; hiçbir bilgi kaydedilmez.</small>
  <div class="ap-test-actions"><button class="b ap-test-mode-btn" type="button" onclick="previewAuthScreen()">Giriş / Kayıt</button><button class="b ap-test-mode-btn" type="button" onclick="previewBuildingScreen()">Yapı Bilgileri</button><button class="b ap-test-mode-btn" type="button" onclick="previewManagerScreen()">Yönetici Bilgileri</button></div>
  <small class="ap-test-status">Önizleme modu: Supabase Auth, yapı kayıtları, profil ve adres servisinde yazma işlemi yapılmaz.</small></div>
- <div class="ap-test-card ap-virtual-user-card"><b>Sanal Kullanıcı Modu</b><small>Gerçek hesabınızdan ayrı bir giriş/kayıt akışı denemesi başlatır. Test başlatıldığında mevcut oturum kapatılır ve ilk giriş ekranı açılır. Kayıt testi için her denemede daha önce kullanılmamış bir test e-posta adresi kullanın. Bu mod Supabase Auth hesabını veya bulut verilerini silmez; gerçek hesaplara ve yapılara müdahale etmez.</small><div class="ap-test-actions"><button class="b ap-test-mode-btn" type="button" onclick="startVirtualUserTest()">Sanal Kullanıcı Testini Başlat</button><button class="b ap-test-mode-btn" type="button" onclick="endVirtualUserTest()">Testi Bitir / Oturumu Kapat</button></div><small class="ap-test-status" id="apVirtualUserStatus">${sessionStorage.getItem('ap_virtual_user_test')==='1'?'Sanal kullanıcı test oturumu etkin.':'Sanal kullanıcı testi başlatılmadı.'}</small></div><div class="ap-test-card test-reset-tools"><b>Yedek Almadan Sıfırla</b><small>Bu cihazdaki apartman kayıtlarını, borçları, planları, tahsilatları, belge bağlantılarını ve projeleri siler. Kalıcı hata logları ve cihaz tarihi koruması saklanır. Belge dosyalarının fiziksel kopyalarının temizliği Android depolama servisine bağlıdır. İşlem geri alınamaz.</small><button class="b" type="button" onclick="openTestResetConfirm()">Uygulamayı Sıfırla</button></div><div class="ap-test-card"><b>Tarih Atlama / Sanal Tarih</b><small>İleri bir tarih seçerek dönem, otomatik borçlandırma ve günlük tazminat hesaplarını normal uygulama verileri üzerinde çalıştırır. Telefonun gerçek tarihini değiştirmez. Test tarihini kaldırdığınızda cihaz tarihine dönülür.</small><label class="ap-test-date-label">Uygulama tarihi<input id="apTestDate" type="date" value="${esc(shown)}"></label><div class="ap-test-actions"><button class="b ap-test-mode-btn ${active?'is-active':''}" type="button" onclick="applyAppTestDate()">Tarihi Uygula</button><button class="b ap-test-mode-btn ${active?'':'is-active'}" type="button" onclick="clearAppTestDate()">Gerçek Tarihe Dön</button></div><small class="ap-test-status">${active?'Sanal tarih etkin: '+esc(shown)+' · normal uygulama verileri üzerinde':'Sanal tarih kapalı · cihaz tarihi kullanılıyor'}</small></div><div class="row"><button class="b" type="button" onclick="cl()">Kapat</button></div></div>`;}
+ <div class="ap-test-card ap-virtual-user-card"><b>Sanal Kullanıcı Modu</b><small>Gerçek hesabınızdan ayrı bir giriş/kayıt akışı denemesi başlatır. Test başlatıldığında mevcut oturum kapatılır ve ilk giriş ekranı açılır. Kayıt testi için her denemede daha önce kullanılmamış bir test e-posta adresi kullanın. Bu mod Supabase Auth hesabını veya bulut verilerini silmez; gerçek hesaplara ve yapılara müdahale etmez.</small><div class="ap-test-actions"><button class="b ap-test-mode-btn" type="button" onclick="startVirtualUserTest()">Sanal Kullanıcı Testini Başlat</button><button class="b ap-test-mode-btn" type="button" onclick="endVirtualUserTest()">Testi Bitir / Oturumu Kapat</button></div><small class="ap-test-status" id="apVirtualUserStatus">${sessionStorage.getItem('ap_virtual_user_test')==='1'?'Sanal kullanıcı test oturumu etkin.':'Sanal kullanıcı testi başlatılmadı.'}</small></div><div class="ap-test-card test-reset-tools"><b>Yedek Almadan Sıfırla</b><small>Bu cihazdaki apartman kayıtlarını, borçları, planları, tahsilatları, belge bağlantılarını ve projeleri siler. Kalıcı hata logları ve cihaz tarihi koruması saklanır. Belge dosyalarının fiziksel kopyalarının temizliği Android depolama servisine bağlıdır. İşlem geri alınamaz.</small><button class="b" type="button" onclick="openTestResetConfirm()">Uygulamayı Sıfırla</button></div><div class="ap-test-card"><b>Tarih Atlama / Sanal Tarih</b><small>İleri bir tarih seçerek dönem, otomatik borçlandırma ve günlük tazminat hesaplarını normal uygulama verileri üzerinde çalıştırır. Telefonun gerçek tarihini değiştirmez. Test tarihini kaldırdığınızda cihaz tarihine dönülür.</small><label class="ap-test-date-label">Uygulama tarihi<input id="apTestDate" type="date" value="${esc(shown)}"></label><div class="ap-test-actions"><button class="b ap-test-mode-btn ${active?'is-active':''}" type="button" onclick="applyAppTestDate()">Tarihi Uygula</button><button class="b ap-test-mode-btn ${active?'':'is-active'}" type="button" onclick="clearAppTestDate()">Gerçek Tarihe Dön</button></div><small class="ap-test-status">${active?'Sanal tarih etkin: '+esc(shown)+' · normal uygulama verileri üzerinde':'Sanal tarih kapalı · cihaz tarihi kullanılıyor'}</small></div>`);}
 
 
 
@@ -7692,22 +7696,36 @@ window.addEventListener('load',function(){setTimeout(function(){
 #apBell[hidden],#apNews [hidden]{display:none!important}
 #apBell b{position:absolute;top:0;right:-1px;background:#bb96ed;color:#201135;border:2px solid #101a2c;border-radius:25px;min-width:18px;font:700 11px/16px system-ui}
 #apBell b:empty{display:none}
-#apNews{position:fixed;inset:0;border:0;background:#0c1527;color:#edf3ff;margin:auto;padding:0;width:min(100vw,620px);height:100dvh;max-width:100%;max-height:100%;color-scheme:dark;text-align:left;overscroll-behavior:contain}
-#apNews::backdrop{background:#070e1ee6}
-#apNews[open]{display:flex;flex-direction:column}
-#apNews header{display:flex;align-items:center;gap:10px;padding:15px 16px;border-bottom:1px solid #2a3952;background:#101c31}
-#apNews header p{margin:0;font-size:11px;letter-spacing:1px;color:#b4a1df;font-weight:700}
-#apNews h2{margin:2px 0 0;font-size:21px;line-height:1.2}
-#apNews article{flex:1;overflow:auto;padding:18px 16px max(28px,env(safe-area-inset-bottom))}
-#apNews button,#apNews input,#apNews select,#apNews textarea{font:inherit;box-sizing:border-box}
+#siteHeader #apBell{order:10;margin-left:auto;align-self:center;color:var(--white)}
+#siteHeader .ap33-building-switch-trigger{min-width:0!important;overflow:hidden}
+#siteHeader .brand h1{overflow:hidden;text-overflow:ellipsis}
+#siteHeader:has(#apBell:not([hidden])){gap:6px!important}
+#siteHeader .page-back{order:5}
+#app:has(#apAdminEntry){isolation:isolate;overflow-y:auto!important}
+#app .settings-page.ap-settings-seven:has(#apAdminEntry){height:auto!important;max-height:none!important;min-height:100%!important;padding-bottom:14px!important;overflow:visible!important}
+#app .settings-page.ap-settings-seven:has(#apAdminEntry) .settings-category{min-height:64px!important;flex:1 0 auto!important}
+#app .settings-page.ap-settings-seven:has(#apAdminEntry) .settings-category-head{height:auto!important;flex:1 1 auto!important}
+#apNews{color:var(--white);min-width:0;padding-bottom:18px}
+#apNews article{min-width:0}
+#apNews button,#apNews input,#apNews select,#apNews textarea{font:inherit;box-sizing:border-box;min-width:0;max-width:100%}
 #apNews button{cursor:pointer;appearance:none;border:0;color:inherit;background:none;min-height:43px;font-weight:650}
 #apNews button:disabled{opacity:.58}
-#apNews header button{border:1px solid #394965;border-radius:14px;width:42px;font-size:25px;line-height:1}
 #apNews .news-tile,#apNews section{display:flex;align-items:center;gap:14px;padding:17px 15px;background:linear-gradient(120deg,#23354d,#19283e);border:1px solid #32445d;border-radius:19px;margin:0 0 12px;text-align:left;width:100%;overflow-wrap:anywhere}
 #apNews .news-tile>span{flex:1;min-width:0}
 #apNews .news-tile:after{content:'›';color:#b6c4d9;font-size:23px}
-#apNews .news-tile:first-child{background:linear-gradient(115deg,#392d59,#212d49);border-color:#634a84}
-#apNews svg{width:28px;height:28px;flex:none;color:#dac3ff}
+#apNews .ap-search{position:sticky;top:0;z-index:1;background:var(--bg);padding:4px 0 12px;margin:0}
+#apNews .ap-search input{margin:0}
+#apNews .ap-search input::placeholder{color:#a6b6ce}
+#apNews .ap-search input:focus{outline:2px solid #93b6db;outline-offset:-2px}
+#apNews .admin-row{display:grid;gap:4px;width:100%;text-align:left;padding:16px;border-radius:18px;border:1px solid var(--line);background:var(--panel);margin:0 0 10px;overflow-wrap:anywhere}
+#apNews .admin-row small{margin:0}
+#apNews .ap-test-card{display:grid;gap:10px;background:var(--panel);padding:16px;border-radius:18px;border:1px solid var(--line);margin-bottom:12px;min-width:0}
+#apNews .ap-test-actions{display:flex;flex-wrap:wrap;gap:8px}
+#apNews .ap-test-card .b{flex:1 1 136px;background:#344963;border-radius:12px;font-size:14px;padding:10px;line-height:1.3;white-space:normal;margin:0}
+#apNews .ap-test-card .is-active{background:#205850;color:#acffea}
+#apNews .test-reset-tools .b{background:#613946;color:#ffdde5}
+#apNews .ap-test-card .ap-test-status{color:#cfb7ec}
+#apNews svg{width:28px;height:28px;flex:none;color:#d6e3f6}
 #apNews small,#apNews p{display:block;color:#bbc9df;font-size:13px;font-weight:400;line-height:1.48;margin:5px 0;white-space:pre-wrap}
 #apNews section{display:block}
 #apNews section h3{margin:6px 0}
@@ -7715,16 +7733,15 @@ window.addEventListener('load',function(){setTimeout(function(){
 #apNews label{font-size:14px;color:#dae4f5;display:block;margin:12px 0}
 #apNews :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;min-height:44px;background:#101b2e;border:1px solid #445674;border-radius:12px;padding:10px 11px;color:#f0f4ff;margin:6px 0 0;font-size:15px}
 #apNews textarea{resize:vertical}
-#apNews select{appearance:auto!important}
+#apNews select{appearance:none!important;padding-right:36px!important;background-image:linear-gradient(45deg,transparent 50%,#b9c9de 50%),linear-gradient(135deg,#b9c9de 50%,transparent 50%)!important;background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%!important;background-size:6px 6px!important;background-repeat:no-repeat!important}
 #apNews .news-attach{border:1px dashed #836aa6;border-radius:12px;padding:12px;text-align:center;color:#dfcafa;font-weight:600;cursor:pointer}
 #apNews input[type=file][hidden]{display:none!important}
-#apAdminEntry .ap-test-entry{margin-top:12px!important}
 #apNews input[type=checkbox]{width:19px;height:19px;vertical-align:middle;accent-color:#9864c9;margin:0 7px 0 0}
 #apNews .primary{width:100%;background:linear-gradient(110deg,#8052ad,#603b8c);color:white;box-shadow:inset 0 0 0 1px #b998e97a;border-radius:13px;padding:13px;margin:5px 0}
 #apNews .minor{width:100%;color:#dac0fc}
 #apNews em{font-size:12px;color:#60e7b8;font-weight:700;font-style:normal}
 #apNews output{display:block;color:#ffcc9a;line-height:1.5;text-align:center;font-size:14px}
-#apNews img{display:block;width:100%;border-radius:12px;margin:10px 0}
+#apNews img{display:block;width:100%;border-radius:12px;margin:10px 0;background:#17263e}
 #apNews button:active{filter:brightness(1.28)}
 .ap-login .ap33-auth-fields{position:relative}
 .ap33-mb-row{position:relative}
@@ -7763,8 +7780,11 @@ body[data-email-locked] #app{display:none!important}
 async function openMyBuildings(){
  const host=document.getElementById('sh');if(!host)return;
  host.innerHTML='<div class="ap33-mb-backdrop"><section class="ap33-mb-card"><h2>Yapılarım</h2><p class="ap33-mb-sub">Yapı listesi yükleniyor…</p></section></div>';
+ const loading=host.firstElementChild,account=window.APPartmanCloud?.getSession?.()?.user?.id;
+ const current=()=>loading.isConnected&&account===window.APPartmanCloud?.getSession?.()?.user?.id;
  let memberships=[],isAccount=false,isSystemAdmin=false;
- try{const session=window.APPartmanCloud?.getSession?.();if(session?.access_token&&session?.user?.id){const user=await window.APPartmanCloud.getCurrentUser();memberships=await window.APPartmanCloud.getMemberships(user.id);isSystemAdmin=await window.APPartmanCloud.isSystemAdmin();isAccount=true;S.cfg=S.cfg||{};S.cfg.cloudMemberships=memberships.map(m=>({buildingId:String(m.building_id),role:m.role,name:m.buildings?.name||'',address:m.buildings?.address||'',localBuildingNo:window.APPartmanWorkspace?.getLocalNo?.(user.id,String(m.building_id))||''}));}}catch(e){appToast('Yapı listesi alınamadı: '+(e?.message||'Bağlantıyı kontrol edin.'),null,null,4200);}
+ try{const session=window.APPartmanCloud?.getSession?.();if(session?.access_token&&session?.user?.id){const user=await window.APPartmanCloud.getCurrentUser();memberships=await window.APPartmanCloud.getMemberships(user.id);isSystemAdmin=await window.APPartmanCloud.isSystemAdmin();if(!current())return;isAccount=true;S.cfg=S.cfg||{};S.cfg.cloudMemberships=memberships.map(m=>({buildingId:String(m.building_id),role:m.role,name:m.buildings?.name||'',address:m.buildings?.address||'',localBuildingNo:window.APPartmanWorkspace?.getLocalNo?.(user.id,String(m.building_id))||''}));}}catch(e){appToast('Yapı listesi alınamadı: '+(e?.message||'Bağlantıyı kontrol edin.'),null,null,4200);}
+ if(!current())return;
  const activeId=String(S?.cfg?.cloudBuildingId||''),currentLocal=window.APPartmanWorkspace?.current?.localBuildingNo||'YAPI-0001';
  const locals=(window.APPartmanWorkspace?.listLocalBuildings?.()||[]).filter(x=>!x.userId);
  const localList=locals.length?locals:[{localBuildingNo:currentLocal,name:buildingName(),address:buildingAddress()}];
@@ -7774,19 +7794,23 @@ async function openMyBuildings(){
  host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true" aria-labelledby="ap33MbTitle"><div class="ap33-mb-head"><h2 id="ap33MbTitle">Yapılarım</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="cl()">Kapat</button></div><p class="ap33-mb-sub">'+(isAccount?'Hesabınıza bağlı yapılar.':'Bu cihazdaki çevrimdışı yapılar.')+'</p>'+rows+adminButton+'<button type="button" class="ap33-mb-action" '+(isAccount&&atLimit?'disabled':'')+' onclick="'+action+'">'+actionLabel+'</button><p class="ap33-mb-limit">Hesap başına en fazla 2 bulut yapı. System admin tüm yapıları salt okunur görüntüleyebilir.</p></section></div>';
 }
 async function openSystemAdminBuildings(){
- if(!window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE)window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE=JSON.stringify(S);
- else if(window.__AP_SYSTEM_ADMIN_READONLY){try{const original=JSON.parse(window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE);for(const k of Object.keys(S))delete S[k];Object.assign(S,original);}catch(e){apLogError('admin-original-restore',e);}}
- window.__AP_SYSTEM_ADMIN_READONLY=false;window.__AP_SYSTEM_ADMIN_SNAPSHOT=null;document.querySelector('.ap33-admin-readonly-banner')?.remove();
- const host=document.getElementById('sh');if(!host)return;
- host.innerHTML='<div class="ap33-mb-backdrop"><section class="ap33-mb-card"><h2>Tüm Yapılar · Salt Okunur</h2><p class="ap33-mb-sub">Yapı kayıtları yükleniyor…</p></section></div>';
- try{
-  const rows=await window.APPartmanCloud.getAllBuildingsForSystemAdmin();
-  const items=rows.map(b=>'<button type="button" class="ap33-mb-row ap33-admin-building-row" onclick="openSystemAdminBuilding(\''+String(b.id).replace(/'/g,'')+'\')"><span class="ap33-mb-name">'+esc(b.name||'İsimsiz yapı')+'</span><span class="ap33-mb-address">'+esc(b.address||'Adres yok')+'</span><span class="ap33-mb-address">Yönetici: '+esc(b.manager_name||'Belirtilmemiş')+(b.manager_phone?' · '+esc(b.manager_phone):'')+'</span><span class="ap33-mb-address">'+esc(b.building_type||'Yapı türü belirtilmemiş')+(b.block_count?' · '+esc(b.block_count)+' blok':'')+' · '+esc(b.status||'')+'</span></button>').join('');
-  host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true"><div class="ap33-mb-head"><h2>Tüm Yapılar · Salt Okunur</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="openMyBuildings()">Geri</button></div><p class="ap33-mb-sub">'+rows.length+' yapı kaydı · Görüntüleme yetkisi yalnızca system admin içindir.</p>'+(items||'<p class="ap33-mb-sub">Kayıtlı yapı bulunamadı.</p>')+'</section></div>';
- }catch(e){host.innerHTML='<div class="ap33-mb-backdrop"><section class="ap33-mb-card"><h2>Yapı listesi açılamadı</h2><p class="ap33-mb-sub">'+esc(e?.message||'Yetki veya bağlantı hatası.')+'</p><button type="button" class="ap33-mb-action" onclick="openMyBuildings()">Geri</button></section></div>';}
+ if(!await window.APNews?.allowed())return;
+ if(window.__AP_SYSTEM_ADMIN_READONLY){
+  if(!window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE)return;
+  const original=JSON.parse(window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE);
+  for(const key of Object.keys(S))delete S[key];
+  Object.assign(S,original);
+  window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE=null;
+  window.__AP_SYSTEM_ADMIN_READONLY=false;window.__AP_SYSTEM_ADMIN_SNAPSHOT=null;
+  document.querySelector('.ap33-admin-readonly-banner')?.remove();
+  refreshBuildingIdentity();
+ }
+ cl();
+ return window.APNews.buildingsPage();
 }
 async function openSystemAdminBuilding(buildingId){
- const host=document.getElementById('sh');if(!host)return;
+ const source=document.querySelector('#apNews article');if(!source)return;
+ const account=window.APPartmanCloud.getSession()?.user?.id;
  try{
   if(!await window.APPartmanCloud.isSystemAdmin())throw new Error('Bu işlem yalnızca sistem yöneticisine açıktır.');
   const row=await window.APPartmanCloud.getBuildingStateForSystemAdmin(String(buildingId));
@@ -7805,11 +7829,13 @@ async function openSystemAdminBuilding(buildingId){
   hydrated.tx=Array.isArray(hydrated.tx)?hydrated.tx:[];
   hydrated.plans=Array.isArray(hydrated.plans)?hydrated.plans:[];
   hydrated.debtArchive=Array.isArray(hydrated.debtArchive)?hydrated.debtArchive:[];
+  if(!source.isConnected||!account||window.APPartmanCloud.getSession()?.user?.id!==account)return;
+  window.__AP_SYSTEM_ADMIN_ORIGINAL_STATE=JSON.stringify(target);
   for(const k of Object.keys(target))delete target[k];Object.assign(target,hydrated);
   target.cfg=target.cfg||{};target.cfg.cloudBuildingId=String(buildingId);target.cfg.cloudMembershipRole='viewer';target.cfg.cloudSetupCompleted=true;target.cfg.cloudSetupPending=false;target.cfg.systemAdminReadOnly=true;
   window.__AP_SYSTEM_ADMIN_READONLY=true;window.__AP_SYSTEM_ADMIN_SNAPSHOT=JSON.stringify(target);
   window.APPartmanSync?.pauseReadOnly?.();
-  host.innerHTML='<div class="ap33-mb-backdrop" onclick="if(event.target===this)cl()"><section class="ap33-mb-card" role="dialog" aria-modal="true"><div class="ap33-mb-head"><h2>Salt Okunur Görünüm</h2><button type="button" class="ap33-mb-secondary" style="width:auto;margin:0;padding:7px 12px;min-height:34px" onclick="openSystemAdminBuildings()">Tüm Yapılar</button></div><p class="ap33-mb-sub">'+esc(target.cfg.buildingName||'Seçilen yapı')+' · Görüntüleme modu etkin. Kayıt, düzenleme ve silme işlemleri kapalıdır.</p></section></div>';
+  cl();refreshBuildingIdentity();
   tab='ozet';sel=null;lastRenderedTab='';R();
   document.querySelector('.ap33-admin-readonly-banner')?.remove();
   const banner=document.createElement('div');banner.className='ap33-admin-readonly-banner';banner.innerHTML='<span>Salt okunur · '+esc(target.cfg.buildingName||'Seçilen yapı')+'</span><button type="button" onclick="openSystemAdminBuildings()">Tüm Yapılar</button>';document.body.appendChild(banner);
@@ -8556,22 +8582,39 @@ window.APNews=(()=>{
  const date=v=>new Date(v).toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'});
  const native=()=>window.AppartmanBridge;
  const user=()=>readSession()?.user?.id;
- const bell=document.createElement('button');bell.id='apBell';bell.hidden=true;bell.type='button';
+ const bell=document.createElement('button');bell.id='apBell';bell.type='button';
  bell.setAttribute('aria-label','Bildirimler');bell.innerHTML=icon('bell')+'<b></b>';
  document.getElementById('siteHeader')?.append(bell);
- const box=document.createElement('dialog');box.id='apNews';box.setAttribute('aria-labelledby','newsTitle');document.body.append(box);
- let goBack=null,locked=false,owner='',inFlight=false,checkingAgain=false;
+ const box=document.createElement('section');box.id='apNews';box.className='page-view';box.setAttribute('aria-labelledby','newsTitle');
+ let goBack=null,locked=false,owner='',inFlight=false,checkingAgain=false,origin=null,suspended=null;
  const q=s=>box.querySelector(s);
- const close=()=>{box.close();box.replaceChildren();goBack=null;owner='';};
- const back=()=>{if(!box.open)return false;if(!locked)(goBack||close)();return true;};
- box.oncancel=e=>{e.preventDefault();back();};
+ const active=()=>tab==='newsPage'&&box.isConnected;
+ function render(root){if(!root.contains(box))root.replaceChildren(box);}
+ function leave(){
+  if(!origin)return;
+  box.remove();box.replaceChildren();goBack=null;owner='';origin=null;suspended=null;
+ }
+ function close(){
+  if(!origin)return;
+  const last=origin;leave();
+  tab=last.tab;sel=last.sel;R();$('#app').scrollTop=last.scroll;
+ }
+ function restore(){
+  if(!suspended)return close();
+  const prev=suspended;suspended=null;
+  goBack=prev.parent;box.replaceChildren(...prev.nodes);$('#app').scrollTop=prev.scroll;
+ }
+ function suspend(){
+  if(active()&&!suspended)suspended={parent:goBack,nodes:Array.from(box.childNodes),scroll:$('#app').scrollTop};
+ }
+ const back=()=>{if(!active())return false;if(!locked)run(goBack||close);return true;};
  const allowed=async()=>{
   const id=user();
   try{return !!id&&hasAccount()&&await isSystemAdmin()&&id===user();}catch{return false;}
  };
  const report=e=>{
   const msg=e instanceof TypeError?'İnternet bağlantınızı kontrol edin.':e.message||'İşlem tamamlanamadı.';
-  if(box.open&&q('output')){q('output').textContent=msg;q('output').scrollIntoView({block:'nearest'});}
+  if(active()&&q('output')){q('output').textContent=msg;q('output').scrollIntoView({block:'nearest'});}
   else appToast(msg);
  };
  const run=async fn=>{if(locked)return;try{await fn();}catch(e){report(e);}};
@@ -8585,10 +8628,10 @@ window.APNews=(()=>{
  }
  function page(title,parent,html=''){
   if(owner&&owner!==user()){close();return;}
+  if(!origin)origin={tab,sel,scroll:$('#app').scrollTop};
   goBack=parent;owner=user();
-  box.innerHTML='<header><button aria-label="Geri">‹</button><div><p>APPARTMAN</p><h2 id="newsTitle">'+esc(title)+'</h2></div></header><article>'+html+'<output role="status"></output></article>';
-  q('header button').onclick=back;
-  if(!box.open)box.showModal();
+  box.innerHTML='<h1 id="newsTitle">'+esc(title)+'</h1><article>'+html+'<output role="status"></output></article>';
+  tab='newsPage';R();$('#app').scrollTop=0;
  }
  function tile(key,title,description,fn,mark=''){
   const btn=document.createElement('button');btn.className='news-tile';btn.type='button';
@@ -8602,9 +8645,8 @@ window.APNews=(()=>{
  function panelView(){
   page('Yönetim Paneli',null);
   tile('bell','Bildirim Merkezi','Duyuru hazırla, planla ve sonuçları izle',center);
-  tile('building','Yapılarım','Kendi yapılarını görüntüle ve değiştir',()=>{close();openMyBuildings();});
-  tile('building','Tüm Yapılar','Salt okunur yapı kayıtları',()=>{close();openSystemAdminBuildings();});
-  tile('test','Test Merkezi','Sanal tarih ve ekran önizlemeleri',()=>{close();openAppTests();});
+  tile('building','Tüm Yapılar','Salt okunur yapı kayıtları',openSystemAdminBuildings);
+  tile('test','Test Merkezi','Sanal tarih ve ekran önizlemeleri',openAppTests);
  }
  function center(){
   page('Bildirim Merkezi',panelView);
@@ -8628,12 +8670,12 @@ window.APNews=(()=>{
   const again=button('Durumu yenile',()=>load(false),'minor');
   send.disabled=true;
   async function load(start){
-   if(busy||!current.isConnected||!box.open)return;
+   if(busy||!current.isConnected||!active())return;
    busy=true;send.disabled=true;again.disabled=true;clearTimeout(timer);
    try{
     if(start){request=request||crypto.randomUUID();until=Date.now()+60000;}
     const data=await rpc('admin_push_probe',{p_request:start?request:null});
-    if(!current.isConnected||!box.open)return;
+    if(!current.isConnected||!active())return;
     if(start)request=null;
     const wait=data.ready&&['queued','accepted'].includes(data.state);
     const label=data.ready?(states[data.state]||'Bu telefon uzaktan bildirim denemesine hazır.'):'Cihaz kaydı bekleniyor. Bildirim iznini ve internet bağlantısını kontrol edin. Bir dakika sonra durumu yenileyin.';
@@ -8734,14 +8776,53 @@ window.APNews=(()=>{
   send.disabled=true;details.firstChild.onchange=()=>send.disabled=locked||!details.firstChild.checked;
   const editBtn=button('Düzenle',edit,'minor');
  }
+ function searchFilter(placeholder,selector){
+  const article=q('article'),wrap=document.createElement('label'),input=document.createElement('input'),empty=hint('Eşleşen kayıt yok.');
+  wrap.className='ap-search';input.type='search';input.placeholder=placeholder;input.setAttribute('aria-label',placeholder);
+  wrap.append(input);article.prepend(wrap);
+  empty.hidden=true;q('output').before(empty);
+  const normalize=v=>v.toLocaleLowerCase('tr-TR').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replaceAll('ı','i');
+  input.oninput=()=>{
+   const parts=normalize(input.value).trim().split(/\s+/);
+   let count=0;
+   for(const row of article.querySelectorAll(selector)){
+    const value=normalize(Array.from(row.children).filter(c=>c.tagName!=='BUTTON').map(c=>c.textContent).join(' '));
+    row.hidden=!parts.every(p=>value.includes(p));
+    if(!row.hidden)count++;
+   }
+   empty.hidden=count!==0||!input.value.trim();
+  };
+ }
+ async function buildingsPage(){
+  page('Tüm Yapılar',panel);
+  const view=q('article'),id=user();
+  q('output').textContent='Yapı kayıtları yükleniyor…';
+  try{
+   const rows=await window.APPartmanCloud.getAllBuildingsForSystemAdmin();
+   if(!view.isConnected||id!==user())return;
+   q('output').textContent='';
+   q('output').before(hint(rows.length+' yapı · Salt okunur'));
+   for(const b of rows){
+    const row=document.createElement('button');row.type='button';row.className='admin-row';
+    const name=document.createElement('strong');name.textContent=b.name||'İsimsiz yapı';row.append(name);
+    const status=({active:'Aktif',inactive:'Pasif',archived:'Arşivde',pending:'Beklemede'})[b.status]||b.status;
+    for(const line of [b.address||'Adres yok','Yönetici: '+(b.manager_name||'Belirtilmemiş')+(b.manager_phone?' · '+b.manager_phone:''),[b.building_type,b.block_count?b.block_count+' blok':'',status].filter(Boolean).join(' · ')].filter(Boolean)){
+     const sub=document.createElement('small');sub.textContent=line;row.append(sub);
+    }
+    row.onclick=()=>run(()=>openSystemAdminBuilding(b.id));q('output').before(row);
+   }
+   searchFilter('Yapı, adres veya yönetici ara','.admin-row');
+  }catch(e){if(view.isConnected)report(e);}
+ }
  async function historyList(planned){
   const anchor=q('article'),rows=await admin('history');if(!anchor?.isConnected)return;
   page(planned?'Planlananlar':'Gönderim geçmişi',center);
   const list=rows.filter(r=>r.planned===planned);
+  searchFilter('Başlık, mesaj veya alıcı ara','section');
   if(!list.length)q('output').before(hint('Henüz kayıt yok.'));
   for(const r of list){
    const s=message(r);
-   s.append(hint(targets[r.audience]+' '+r.target+' · '+date(r.due)),hint(r.cancelled?'İptal edildi':r.recipients+' hesap · '+r.opened+' okundu\n'+r.posted+' cihazda gösterim isteği · '+r.blocked+' cihazda izin kapalı'));
+   s.append(hint(targets[r.audience]+' '+r.target+' · '+date(r.due)),hint(r.cancelled?'İptal edildi':r.recipients+' hesap · '+(r.opened??0)+' okundu\n'+r.posted+' cihazda gösterim isteği · '+r.blocked+' cihazda izin kapalı'));
    if(r.planned){
     const cancel=document.createElement('button');cancel.textContent='Planı iptal et';cancel.className='minor';
     cancel.onclick=()=>{cancel.textContent='İptali onayla';cancel.onclick=()=>run(async()=>{await admin('cancel',{id:r.id});await historyList(true);});};s.append(cancel);
@@ -8751,25 +8832,38 @@ window.APNews=(()=>{
   }
  }
  function badge(rows){const n=rows.filter(x=>!x.opened).length;bell.lastChild.textContent=n>99?'99+':n||'';}
- async function detail(id){
+ function destination(action){
+  if(!['guide','settings','buildings'].includes(action))return false;
+  if(action==='guide'){
+   leave();tab='guideCenter';sel=null;lastRenderedTab='';R();$('#app').scrollTop=0;
+  }else if(action==='settings')openSystemSettings();
+  else openMyBuildings();
+  return true;
+ }
+ async function detail(id,fromTap=false){
+  const anchor=q('article');
   const rows=await rpc('my_news',{p_open:id,p_detail:true}),item=rows.find(x=>x.id===id);
-  badge(rows);if(!item)return;
+  if(!fromTap&&!anchor?.isConnected)return;
+  badge(rows);
+  if(!item){inbox(rows);q('output').textContent='Duyuru artık kullanılamıyor.';return;}
+  if(destination(item.action))return;
   page('Duyuru',()=>inbox(rows));message(item).append(hint(date(item.due)));
-  if(item.action!=='none'&&Object.hasOwn(actions,item.action))button(actions[item.action],()=>{
-   close();
-   if(item.action==='guide'){tab='guideCenter';sel=null;lastRenderedTab='';R();$('#app').scrollTop=0;}
-   if(item.action==='settings')openSystemSettings();
-   if(item.action==='buildings')openMyBuildings();
-  });
   button('Tüm bildirimler',()=>inbox(rows),'minor');
  }
  function inbox(rows){
-  page('Bildirimler',null);
+  page('Bildirimler',restore);
   if(!rows.length)q('output').before(hint('Henüz bir duyuru yok.'));
   for(const r of rows)tile('bell',r.title,date(r.due)+'\n'+r.body.slice(0,90),()=>detail(r.id),r.opened?'':'Yeni');
   badge(rows);
  }
- bell.onclick=()=>run(async()=>inbox(await rpc('my_news')));
+ bell.onclick=()=>run(async()=>{
+  const rows=user()?await rpc('my_news'):[];
+  if(!['Bildirimler','Duyuru'].includes(q('#newsTitle')?.textContent))suspend();
+  inbox(rows);
+ });
+ let pending='',retryOpen=0;
+ function retryTap(){clearTimeout(retryOpen);retryOpen=setTimeout(check,1100);}
+
  async function check(){
   if(inFlight){checkingAgain=true;return;}
   if(document.hidden||document.body.dataset.onboarding||document.body.dataset.emailLocked||window.__AP_AUTH_PREVIEW_MODE||!user()||!navigator.onLine)return;
@@ -8778,25 +8872,31 @@ window.APNews=(()=>{
    const s=await refreshSession();if(!s?.access_token)return;
    if(s.user?.id!==user())return;
    native()?.syncNews?.(s.access_token);
-   const rows=await rpc('my_news');if(!Array.isArray(rows))return;
-   bell.hidden=false;badge(rows);
-   if(!box.open&&!document.querySelector('dialog[open],#sh:not(:empty),.welcome-backdrop')){
-    const clicked=native()?.consumeNews?.();if(clicked)await detail(clicked);
+   if(!pending)pending=native()?.consumeNews?.()||'';
+   if(pending){
+    if(locked||drawerOpen||document.querySelector('dialog[open],#sh > *,.welcome-backdrop,.app-select-sheet,.reset-modal-backdrop,.backup-modal-backdrop,.project-modal-backdrop,#globalActionConfirm:not([hidden]),#alertHost > *')){retryTap();return;}
+    const clicked=pending;
+    await detail(clicked,true);
+    pending='';
+   }else{
+    const rows=await rpc('my_news');
+    if(Array.isArray(rows))badge(rows);
    }
-  }catch{}finally{inFlight=false;if(checkingAgain){checkingAgain=false;setTimeout(check,1000);}}
+  }catch(e){if(pending&&!document.hidden)report(e);}finally{inFlight=false;if(checkingAgain){checkingAgain=false;setTimeout(check,1000);}}
  }
- async function mount(root){
-  const anchor=root.lastElementChild;
+ async function mount(root,html){
+  const anchor=root.querySelector('.settings-page');
   if(!anchor||!await allowed()||!anchor.isConnected||root.querySelector('#apAdminEntry'))return;
-  const card=document.createElement('section');card.className='v13-card';card.id='apAdminEntry';
-  card.innerHTML='<div class="ap-test-entry"><button type="button"><span class="ap-test-entry-icon">⚙</span><span><b>Yönetim Paneli</b><small>Bildirimler, yapılar ve testler</small></span><span class="ap-test-chevron">›</span></button></div>';
-  card.querySelector('button').onclick=()=>run(panel);root.append(card);
+  anchor.insertAdjacentHTML('beforeend',html);
+  const card=anchor.lastElementChild;card.id='apAdminEntry';
+  card.querySelector('button').onclick=()=>run(panel);
  }
+ function toolsPage(html){page('Test Merkezi',panel,html);}
  document.addEventListener('visibilitychange',()=>{if(!document.hidden)check();});
  window.addEventListener('online',check);
  setInterval(()=>{if(owner&&owner!==user())close();check();},60000);
  setTimeout(check,3000);
- return {mount,back,check,allowed};
+ return {mount,back,check,allowed,render,leave,toolsPage,buildingsPage};
 })();
 
 function mailPayload(raw,email,recover){

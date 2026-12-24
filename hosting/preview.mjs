@@ -80,7 +80,7 @@ button[aria-pressed=true]{background:#684793;border-color:#ae90d6}
 .draft label{display:block;margin-top:15px;font-size:14px;color:var(--hint)}
 .draft select,.draft input,.draft textarea{display:block;width:100%;color:white;font-size:16px;margin-top:6px;resize:vertical}
 .sample{background:#e4ebf8;color:#192134;border-radius:26px;padding:20px 22px;line-height:1.35;overflow-wrap:anywhere;display:flow-root;margin:14px 0 12px}
-.sample img{float:right;width:24%;max-width:90px;background:#17263e;border-radius:14px;margin:0 0 4px 12px}
+.sample img{float:left;width:60px;background:#17263e;border-radius:8px;margin:0 10px 4px 0}
 .sample b{display:block;margin-bottom:5px}
 #bodyText{white-space:pre-line}
 .by{font-size:13px;display:flex;gap:6px;align-items:center;margin-bottom:14px;color:#495775}

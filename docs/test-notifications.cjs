@@ -24,9 +24,12 @@ vm.runInNewContext([take('function notifyOperation(','// 13.9.8'),take('let _las
  assert.match(kotlin,/"test" to "Deneme/);
  assert.match(kotlin,/ACTION_APP_NOTIFICATION_SETTINGS/);
  assert.match(read('java/com/appartman/app/MainActivity.kt'),/event == "test".*notifications.enabled/);
- for(const pattern of ['>= 26','>= 33','IMPORTANCE_NONE','areNotificationsEnabled','setSmallIcon','BigTextStyle','setLargeIcon','FLAG_IMMUTABLE'])assert.ok(kotlin.includes(pattern));
+ for(const pattern of ['>= 26','>= 33','IMPORTANCE_NONE','areNotificationsEnabled','setSmallIcon','DecoratedCustomViewStyle','setCustomContentView(content(1))','setCustomBigContentView(content(8))','appendPath(news)','FLAG_IMMUTABLE'])assert.ok(kotlin.includes(pattern));
  assert.match(read('AndroidManifest.xml'),/android.permission.POST_NOTIFICATIONS/);
- assert.doesNotMatch(kotlin,/bigPicture|setColor/);
+ assert.doesNotMatch(kotlin,/bigPicture|setColor|setLargeIcon/);
+ const layout=read('res/layout/notification_message.xml');
+ assert.equal(layout.match(/<ImageView/g)?.length,1);
+ assert.match(layout,/@drawable\/notification_building[\s\S]+notification_title[\s\S]+notification_body/);
  const icon=read('res/drawable/ic_notification.xml');
  assert.match(icon,/#FFFFFFFF/);assert.match(icon,/24dp/);
  const png=fs.readFileSync('app/src/main/res/drawable-nodpi/notification_building.png');
