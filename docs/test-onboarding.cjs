@@ -306,6 +306,12 @@ async function test(browser,mode){
   assert.match(await balance.textContent(),/16,00/);
   assert.equal(cloud.revision,expectedRevision+1);
   console.log('PASS home refresh, building identity and open payment draft');
+  await p.evaluate(()=>{tab='ayar';R();openSystemSettings();document.querySelector('#apSystemLastAttempt').textContent='eski';});
+  await p.evaluate(()=>window.dispatchEvent(new Event('appartman-resume')));
+  await p.waitForFunction(()=>document.querySelector('#apSystemLastAttempt').textContent!=='eski'&&
+   document.querySelector('#apSystemSyncState').textContent==='Son eşitleme başarılı',null,{timeout:6000});
+  assert.equal(cloud.revision,expectedRevision+1);
+  console.log('PASS Android resume updates the open sync status without another revision');
   await p.close();return;
  }
  await menu();await p.evaluate(()=>closeDrawer());

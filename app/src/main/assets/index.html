@@ -9148,7 +9148,18 @@ const makeUuid=()=>window.crypto?.randomUUID?window.crypto.randomUUID():('xxxxxx
 let timer=null,busy=false,initialized=false,lastNotice='';
 const headers=token=>({'apikey':KEY,'Authorization':'Bearer '+token});
 const metaRead=()=>{try{return JSON.parse(apWGet('appartman_sync_meta_v1')||'{}')}catch(_){return {}}};
-const metaWrite=m=>{apWSet('appartman_sync_meta_v1',JSON.stringify(m));};
+const metaWrite=m=>{
+ apWSet('appartman_sync_meta_v1',JSON.stringify(m));
+ const panel=document.querySelector('.ap-system-sheet');
+ if(!panel)return;
+ const set=(id,text)=>{const el=panel.querySelector(id);if(el)el.textContent=text;};
+ set('#apSystemLastSync',apSystemTime(m.lastSyncAt));
+ set('#apSystemLastAttempt',apSystemTime(m.lastAttemptAt));
+ set('#apSystemSyncState',m.syncState==='running'?'Senkronizasyon işlemi yürütülüyor…':
+  m.syncState==='success'?'Son eşitleme başarılı':'Son eşitleme başarısız');
+ const err=panel.querySelector('#apSystemLastError');
+ if(err){err.hidden=!m.lastError;err.textContent=m.lastError||'';}
+};
 const fingerprint=value=>{let h=2166136261;for(let i=0;i<value.length;i++){h^=value.charCodeAt(i);h=Math.imul(h,16777619);}return (h>>>0).toString(16);};
 const canonical=value=>JSON.stringify(value,(k,v)=>v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).sort().reduce((o,key)=>(o[key]=v[key],o),{}):v);
 
@@ -9366,13 +9377,14 @@ async function syncNow(options={}){
 }
 async function initialize(){if(initialized)return;initialized=true;const x=current();if(x.state?.cfg?.cloudSetupCompleted&&!x.state?.cfg?.cloudSetupPending)await syncNow();}
 window.addEventListener('online',()=>{retries=0;queue();});
-// Android WebView can resume without a window focus event. Both events
-// share the same debounce so a single resume only queues one sync.
+// WebView focus, visibility changes
+// and the native Activity signal share one debounce.
 function resumeSync(){
  if(!initialized||busy||document.hidden||navigator.onLine===false)return;
  if(tab==='ozet'&&!homeIdle())return;
  queue();
 }
+window.addEventListener('appartman-resume',resumeSync);
 window.addEventListener('focus',resumeSync);
 document.addEventListener('visibilitychange',resumeSync);
 function homeIdle(){

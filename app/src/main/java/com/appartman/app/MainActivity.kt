@@ -85,6 +85,14 @@ class MainActivity : ComponentActivity() {
         if (::webView.isInitialized) webView.evaluateJavascript("window.APNews?.check()", null)
     }
 
+    override fun onResume() {
+        super.onResume()
+        // WebView can keep focus while the Activity is in the background.
+        if (::webView.isInitialized) {
+            webView.evaluateJavascript("window.dispatchEvent(new Event('appartman-resume'))", null)
+        }
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         readNews(intent)

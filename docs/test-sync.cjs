@@ -1,5 +1,9 @@
 const {strict:assert}=require('assert'),vm=require('vm'),fs=require('fs');
 const html=fs.readFileSync('app/src/main/assets/index.html','utf8');
+const activity=fs.readFileSync('app/src/main/java/com/appartman/app/MainActivity.kt','utf8');
+const resume=activity.match(/override fun onResume\(\) \{([\s\S]+?)\n    \}/)[1];
+const script=resume.match(/evaluateJavascript\("([^"]+)", null\)/)[1];
+const androidResume=d=>vm.runInNewContext(script,{Event,window:{dispatchEvent:e=>d.events[e.type]()}});
 const code=html.match(/<script id="ap33-local-cloud-sync">([\s\S]*?)<\/script>/)[1];
 const bid='33333333-3333-4333-8333-333333333333';
 let row,drop=false,delay,uploads=0,keys=[],docs=new Map();
@@ -7,7 +11,7 @@ function device(fresh=false){
  const events={},kv={},timers=new Set(),files=new Map();
  const ws={userId:'a',authenticated:true,localBuildingNo:'YAPI-0001',buildingId:bid};
  const state={cfg:{cloudBuildingId:bid,cloudSetupCompleted:true,cloudMembershipRole:'owner',...(fresh?{}:{localBuildingUuid:bid,buildingName:'Test'})},units:[],tx:[]};
- const c={document:{hidden:false,body:{dataset:{}},querySelector:()=>c.editing,
+ const c={document:{hidden:false,body:{dataset:{}},querySelector:q=>q.includes('#sh')&&c.editing,
    addEventListener:(e,fn)=>events[e]=fn},tab:'ozet',drawerOpen:false,
   setInterval:(fn,ms)=>{c.tick=fn;c.interval=ms},checks:0,loads:0,renders:0,
   __APPartmanRender:()=>c.renders++,crypto,TextEncoder,atob,Blob,Response,TypeError,console,navigator:{onLine:true},appToast(){},
@@ -110,7 +114,7 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  const ctx=phone.c;
  assert(ctx.interval>=15000&&ctx.interval<=30000);
  ctx.document.hidden=true;await ctx.tick();ctx.document.hidden=false;
- ctx.editing=true;await ctx.tick();phone.events.visibilitychange();phone.events.focus();
+ ctx.editing=true;await ctx.tick();androidResume(phone);phone.events.visibilitychange();phone.events.focus();
  assert.equal(phone.timers.size,0);ctx.editing=false;
  ctx.navigator.onLine=false;await ctx.tick();ctx.navigator.onLine=true;
  ctx.tab='ayar';await ctx.tick();ctx.tab='ozet';
@@ -125,8 +129,13 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  const loads=ctx.loads;await ctx.tick();assert.equal(ctx.loads,loads);
  assert.equal(uploads,2);assert.equal(phone.timers.size,0);
  other.state.tx.push({type:'gelir',a:1});await ok(other);
- phone.events.visibilitychange();phone.events.focus();assert.equal(phone.timers.size,1);
+ androidResume(phone);assert.equal(phone.timers.size,1,'Android resume alone must queue a sync');
+ await phone.flush();assert.equal(phone.state.tx.length,3);
+ const previousLoads=ctx.loads;
+ androidResume(phone);phone.events.visibilitychange();phone.events.focus();assert.equal(phone.timers.size,1);
  await phone.flush();assert.equal(phone.state.tx.length,3);assert.equal(uploads,3);
+ assert.equal(ctx.loads,previousLoads+1);
+ console.log('PASS Android app resume without WebView focus, combined events coalesced');
  phone.state.tx.push({type:'gelir',a:2});other.state.tx.push({type:'gelir',a:3});await ok(other);
  await ctx.tick();const afterConflict=ctx.checks;
  assert.match(ctx.APPartmanSync.getStatus().lastError,/Çakışma/);
