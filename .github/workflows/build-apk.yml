@@ -3,6 +3,9 @@ name: APPartman Android TEST APK
 # TEST APK is generated only when explicitly requested.
 on:
   workflow_dispatch:
+  push:
+    branches: ['3.4.0']
+    paths: ['.github/workflows/build-apk.yml']
 
 permissions:
   contents: read
@@ -10,6 +13,7 @@ permissions:
 jobs:
   build:
     name: Build debug TEST APK
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message == 'ci: approved one-time 3.4.0 TEST APK build'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout source
