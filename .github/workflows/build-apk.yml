@@ -1,8 +1,7 @@
 name: APPartman Android TEST APK
 
+# TEST APK is generated only when explicitly requested.
 on:
-  push:
-    branches: [ "main", "3.4.0", "3.2.3-test", "3.3.0-supabase-test", "3.3.1-auth-adres-duzeltme" ]
   workflow_dispatch:
 
 permissions:
@@ -52,10 +51,10 @@ jobs:
           NODE
 
       - name: Run workspace isolation regression test
-        run: node docs/test-workspace-isolation.js
+        run: node tests/test-workspace-isolation.js
 
       - name: Run APPartman static integration audit
-        run: node docs/test-ap33-static-audit.js
+        run: node tests/test-ap33-static-audit.js
 
       - name: Set up Node.js for FCM checks
         uses: actions/setup-node@v4
@@ -71,8 +70,8 @@ jobs:
           printf '%s' "$ANDROID_CLIENT" > app/src/fcmTest/google-services.json
           unset ANDROID_CLIENT
           node app/src/fcmTest/prepare.mjs
-          node docs/test-fcm-config.mjs
-          node docs/test-fcm-worker.mjs
+          node tests/test-fcm-config.mjs
+          node tests/test-fcm-worker.mjs
 
       - name: Build FCM debug APK
         run: gradle --no-daemon -PapFcmTest=true assembleDebug
