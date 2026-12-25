@@ -1,0 +1,46 @@
+begin;
+do $test$
+declare u uuid:=gen_random_uuid(); v uuid:=gen_random_uuid(); b uuid:=gen_random_uuid(); c uuid:=gen_random_uuid(); sid uuid:=gen_random_uuid(); receipt text:=encode(sha256(convert_to(gen_random_uuid()::text,'UTF8')),'hex'); lease uuid; result jsonb;
+begin
+ begin
+  insert into auth.users(id,is_anonymous) values(gen_random_uuid(),true);
+  raise exception 'anonymous insertion unexpectedly accepted';
+ exception when insufficient_privilege then null;end;
+ insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data,is_anonymous) select i,i||'@example.invalid',now(),'{}',false from unnest(array[u,v]) i;
+ update app_private.email_access set verified_at=now() where user_id in (u,v);
+ begin update auth.users set is_anonymous=true where id=u;raise exception 'anonymous conversion unexpectedly accepted';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform public.register_building_v6(b,'Deletion test','Mgr',null,'Test','Test','Test',null,b::text,'1','Apartman');
+ perform set_config('request.jwt.claim.sub',v::text,true);
+ perform public.register_building_v6(c,'Protected test','Mgr',null,'Test','Test','Test',null,c::text,'1','Apartman');
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ begin perform public.begin_account_deletion(receipt);raise exception 'missing fresh session accepted';exception when insufficient_privilege then null;end;
+ insert into auth.sessions(id,user_id,created_at,updated_at) values(sid,u,now(),now());
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from now())::bigint)))::text,true);
+ perform set_config('request.jwt.claim.sub','',true);
+ perform set_config('request.jwt.claims','{}',true);
+ update public.profiles set platform_role='system_admin' where id=u;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from now())::bigint)))::text,true);
+ begin perform public.begin_account_deletion(receipt);raise exception 'admin deletion accepted';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','',true);
+ perform set_config('request.jwt.claims','{}',true);
+ update public.profiles set platform_role='user' where id=u;
+ perform set_config('request.jwt.claim.sub',u::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',u,'session_id',sid,'amr',jsonb_build_array(jsonb_build_object('method','password','timestamp',extract(epoch from now())::bigint)))::text,true);
+ result:=public.begin_account_deletion(receipt);
+ if result->>'phase'<>'pending' then raise exception 'no pending intent';end if;
+ if (public.account_email_status()->>'allowed')::boolean then raise exception 'pending account allowed';end if;
+ begin update public.buildings set created_by=v where id=b;raise exception 'transfer after intent accepted';exception when insufficient_privilege then null;end;
+ result:=public.account_deletion_step(receipt,'claim');
+ lease:=(result->>'lease')::uuid;
+ if public.account_deletion_step(receipt,'files',lease)->'files'<>'[]'::jsonb then raise exception 'unexpected files';end if;
+ perform public.account_deletion_step(receipt,'finalize',lease);
+ if exists(select from public.buildings where id=b) or not exists(select from public.buildings where id=c) then raise exception 'wrong building scope';end if;
+ begin perform public.account_deletion_step(receipt,'complete',lease);raise exception 'completed before auth deletion';exception when others then if sqlerrm not like 'Auth hesabı%' then raise;end if;end;
+ delete from auth.users where id=u;
+ if public.account_deletion_step(receipt,'complete',lease)->>'phase'<>'complete' then raise exception 'not complete';end if;
+ if public.account_deletion_step(receipt,'ack')->>'phase'<>'acknowledged' or not exists(select from auth.users where id=v) then raise exception 'ack or isolation failed';end if;
+end $test$;
+select 'anonymous guard, freshness, admin protection, owner-only deletion and ack passed' as test;
+rollback;

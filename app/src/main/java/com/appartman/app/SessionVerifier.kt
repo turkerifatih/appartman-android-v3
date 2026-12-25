@@ -148,6 +148,11 @@ class SessionVerifier(
      * Offline fallback is limited to the exact account/building pair previously verified
      * online by this native verifier on this installation. It cannot activate a new identity.
      */
+    /** Explicit sign-out revokes only this installation's offline verification, never its data. */
+    fun forgetLocalSession() {
+        check(verifiedPrefs.edit().clear().commit()) { "Yerel oturum doğrulaması temizlenemedi." }
+    }
+
     fun forgetIfMatching(user: String, building: String) {
         if (verifiedPrefs.getString(KEY_USER_ID, null) == user &&
             verifiedPrefs.getString(KEY_BUILDING_ID, null) == building) {
@@ -177,6 +182,33 @@ class SessionVerifier(
             ?: return Result.Rejected(Rejection.NOT_A_MEMBER)
         workspaceManager.activateVerifiedAccount(user, building, localBuildingNo)
         return Result.Activated(user, building, role)
+    }
+
+    /** Native cleanup only accepts a receipt confirmed by the actual project. */
+    internal fun deletionIdentity(accessToken: String): String {
+        val response = request("/auth/v1/user", accessToken)
+        check(response.status in 200..299) { "Hesap doğrulanamadı." }
+        val user = JSONObject(response.body)
+        check(!user.optBoolean("is_anonymous", true)) { "Misafir hesabı silinemez." }
+        return checkNotNull(normalizeUuid(user.optString("id")))
+    }
+
+    internal fun deletionStatus(receipt: String): JSONObject {
+        require(receipt.matches(Regex("^[0-9a-f]{64}$")))
+        val connection = (URL(projectUrl.trimEnd('/') + "/functions/v1/account-deletion").openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"; connectTimeout = connectTimeoutMs; readTimeout = readTimeoutMs
+            instanceFollowRedirects = false; useCaches = false; doOutput = true
+            setRequestProperty("apikey", publishableKey)
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("Cache-Control", "no-store")
+        }
+        return try {
+            connection.outputStream.use { it.write(JSONObject().put("operation", "status").put("receipt", receipt).toString().toByteArray(Charsets.UTF_8)) }
+            check(connection.responseCode in 200..299) { "Bulut silme durumu doğrulanamadı." }
+            val body = connection.inputStream.bufferedReader().use { it.readText() }
+            check(body.length <= MAX_RESPONSE_CHARS)
+            JSONObject(body)
+        } finally { connection.disconnect() }
     }
 
     private fun sha256(value: String): String = java.security.MessageDigest.getInstance("SHA-256")

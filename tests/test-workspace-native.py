@@ -10,8 +10,10 @@ with tempfile.TemporaryDirectory() as td:
     p=Path(td)/'Test.kt'
     p.write_text('''import java.io.File
 import java.security.MessageDigest
+import java.security.KeyStore
 class Context(val filesDir:File){
  val applicationContext get()=this
+ val cacheDir=File(filesDir,"cache").apply{mkdirs()}
  val prefs=Prefs()
  val contentResolver=FakeResolver
  fun getSharedPreferences(s:String,i:Int)=prefs
@@ -19,16 +21,26 @@ class Context(val filesDir:File){
 }
 class Prefs {
  val data=mutableMapOf<String,Any>()
+ val all get()=data
  fun edit()=this
  fun putBoolean(k:String,v:Boolean)=also{data[k]=v}
  fun getBoolean(k:String,d:Boolean)=data[k] as? Boolean ?:d
  fun putString(k:String,v:String)=also{data[k]=v}
+ fun putStringSet(k:String,v:Set<String>)=also{data[k]=v}
+ fun getStringSet(k:String,d:Set<String>?)=data[k] as? Set<String> ?:d
  fun getString(k:String,d:String?)=data[k] as? String ?:d
  fun remove(k:String)=also{data.remove(k)}
  fun contains(k:String)=data.containsKey(k)
  fun commit()=true
  fun apply(){}
 }
+object org { object json {
+ class JSONArray(val values:List<JSONObject> = emptyList()) {
+  fun length()=values.size
+  fun getJSONObject(i:Int)=values[i]
+ }
+ class JSONObject(val values:Map<String,String>) { fun optString(k:String)=values[k] ?: "" }
+}}
 class DocumentFile(val uri:File){
  val name get()=uri.name
  val isDirectory get()=uri.isDirectory
@@ -37,7 +49,7 @@ class DocumentFile(val uri:File){
  fun findFile(name:String)=File(uri,name).takeIf{it.exists()}?.let(::DocumentFile)
  fun createDirectory(name:String)=File(uri,name).takeIf{it.mkdir()}?.let(::DocumentFile)
  fun createFile(mime:String,name:String)=File(uri,name).takeIf{it.createNewFile()}?.let(::DocumentFile)
- fun delete()=uri.delete()
+ fun delete()=uri.deleteRecursively()
 }
 data class Grant(val uri:File, val isReadPermission:Boolean, val isWritePermission:Boolean)
 object FakeResolver {
@@ -115,6 +127,23 @@ fun main(){
  check(restarted.activateVerifiedAccount(u,b,n,true).root==guest.root)
  check(c.filesDir.walk().count{it.name=="receipt"}==1)
  println("PASS native workspace, existing documents, restart, isolation and no duplicates")
+ // Reset cleanup must be limited to known APPartman UUID directories and historical
+ // scoped folders. A revoked permission must fail before deleting any files.
+ val knownBackup=File(fresh,"$b/Yedekler/one.json").apply{writeText("known")}
+ val other=File(fresh,""+id()+"/Yedekler/keep.json").apply{parentFile.mkdirs();writeText("foreign")}
+ val legacy=File(fresh,"$b/foreign.txt").apply{writeText("not managed")}
+ val oldUnscoped=File(fresh,"Belgeler/old.pdf").apply{parentFile.mkdirs();writeText("3.2.3")}
+ val previousAccount=File(fresh,"Hesaplar/"+d.legacyHash(u)+"/"+n+"/Yedekler/prior.json").apply{parentFile.mkdirs();writeText("previous")}
+ val scopes=org.json.JSONArray(listOf(org.json.JSONObject(mapOf("userId" to u,"buildingId" to b,"localNo" to n))))
+ check(runCatching{d.clearManagedPublicFoldersForReset(i,scopes)}.isFailure)
+ check(knownBackup.exists() && previousAccount.exists())
+ permissions.add(Grant(fresh,true,true))
+ d.clearManagedPublicFoldersForReset(i,scopes)
+ check(!knownBackup.exists() && !previousAccount.exists())
+ check(other.readText()=="foreign" && legacy.readText()=="not managed" && oldUnscoped.readText()=="3.2.3")
+ d.clearManagedPublicFoldersForReset(i,scopes)
+ println("PASS explicit reset scope, permission failure, unrelated and legacy unscoped data preserved")
+
 }
 ''')
     compiler=os.environ.get("KOTLIN_LIB")

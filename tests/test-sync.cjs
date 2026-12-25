@@ -230,5 +230,24 @@ async function fail(d,match,opt){const r=await d.sync(opt);assert.notEqual(r.sta
  await fail(d1,/Bulut değişti/,resolve(r,'cloud'));assert.equal(d1.state.tx[1].id,'mobile');
  assert.equal(row.data.tx.at(-1).id,'concurrent');
  console.log('PASS cloud and device choices, projects, local/remote document backups, missing permission, readback mismatch and concurrent write');
+ // A pending automatic upload must never run after an explicit reset/signout begins.
+ row=null;uploads=0;
+ const resetDevice=device();
+ await ok(resetDevice);
+ resetDevice.state.tx.push(tx('unsynced',1));
+ resetDevice.c.save();
+ assert.equal(resetDevice.timers.size,1);
+ assert.equal(resetDevice.c.APPartmanSync.pauseForSessionTransition(),true);
+ assert.equal(resetDevice.timers.size,0);
+ resetDevice.events.online();await resetDevice.flush();
+ assert.equal(uploads,1);
+ assert.equal((await resetDevice.sync()).status,'blocked');
+ resetDevice.c.APPartmanSync.resumeAfterSessionTransition();
+ assert.equal(resetDevice.timers.size,1);
+ delay=()=>assert.equal(resetDevice.c.APPartmanSync.pauseForSessionTransition(),false);
+ await resetDevice.flush();assert.equal(uploads,2);
+ const afterReset=device(true);await ok(afterReset);assert.equal(uploads,2);
+ assert.equal(afterReset.state.tx.at(-1).id,'unsynced');
+ console.log('PASS session transition pauses retries, blocks in-flight reset, fresh device pulls cloud without overwriting');
  console.log('PASS sync: two clients, no-op/loop, schema, projects, documents, authorization, conflicts, offline/retry, edits in flight');
 })().catch(e=>{console.error(e);process.exitCode=1});

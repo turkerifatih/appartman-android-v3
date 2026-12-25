@@ -53,6 +53,12 @@ jobs:
       - name: Run workspace isolation regression test
         run: node tests/test-workspace-isolation.js
 
+      - name: Run session exit and device reset regression test
+        run: node tests/test-session-reset.cjs
+
+      - name: Run account deletion safety regression test
+        run: node tests/test-account-deletion.mjs
+
       - name: Run APPartman static integration audit
         run: node tests/test-ap33-static-audit.js
 

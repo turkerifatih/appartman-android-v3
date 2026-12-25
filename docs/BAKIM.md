@@ -26,3 +26,11 @@
 - Playwright + Chromium gereken arayüz testleri de `tests/` içindedir; sistem tarayıcısı için `CHROMIUM_PATH` kullanılabilir. `test-workspace-native.py` Python 3 ve Kotlin/JVM, `test-fcm-db.mjs` PGlite 0.6.4 gerektirir. Veritabanı regresyonları `supabase/tests/` altında ayrı test ortamında geri alınabilir işlemler olarak yürütülür.
 - Cihazda: çevrimdışı kurulum ve hesap eşleme; hesap/yapı izolasyonu; yedek ve belge erişimi; iki cihazda eşitleme, kesinti ve çakışma; yapı devri ve belge korunması; e-posta kodu ve şifre yenileme; bildirim izni ve FCM teslimatı doğrulanmalıdır.
 - Hesap silme veya cihaz sıfırlama gibi yıkıcı işlemlerde yalnız deneme hesapları kullanın; başka hesapların, misafir alanının ve devredilmiş yapılardaki belgelerin korunduğunu doğrulayın. Başarısız veya yarım kalmış işlemlerde başarı bildirimi verilmemelidir.
+
+### Hesap silme altyapısı
+
+- `account-deletion` migration ve Edge Function aynı test projesinde birlikte doğrulanır. Gateway JWT doğrulaması kapalıdır; başlatmada SQL tarafında güncel şifre oturumu, sonraki aşamalarda yüksek entropili işlem makbuzu doğrulanır. Hizmet anahtarı yalnız sunucu ortamında tutulur.
+- `node tests/test-session-reset.cjs` ve `node tests/test-account-deletion.mjs` otomatik güvenlik senaryolarını çalıştırır. Canlı dağıtım öncesinde deneme hesaplarında gerçek bulut silme, devredilmiş belgenin Storage sahipliğinin güvenli değişmesi, bağlantı kesilip devam etme ve gerçek Android dosya temizliği ayrıca doğrulanmalıdır. Başka cihazların çevrimdışı kopyaları uzaktan silinemez.
+
+- Anonim kayıtlar `reject_anonymous_cloud_accounts` migration ile veritabanında da engellenir. Auth panelindeki anonim giriş ayarını kapalı tutun. Misafir kullanımının ağ bağlantısı Supabase kaydı oluşturmaz.
+- `supabase/tests/account_deletion.sql` canlı şemada yalnız sentetik verilerle, geri alınan bir işlem içinde anonim giriş engelini, güncel şifre oturumunu, yönetici korumasını, yapı kapsamını ve tamamlanan işlem makbuzunu doğrular. Gerçek depolama dosyaları ve Android temizliği için ayrı uçtan uca test gerekir.

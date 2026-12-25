@@ -107,6 +107,89 @@ class AppBridge(
         true
     }
 
+    /** Explicit sign-out is serialized behind any already started native verification. */
+    @JavascriptInterface fun endLocalSession(id: String) {
+        io.execute {
+            run(id) {
+                clearShareCacheBestEffort()
+                workspaceManager.lockWorkspace()
+                sessionVerifier.forgetLocalSession()
+                true
+            }
+        }
+    }
+
+    /** Only wipes files of this installation and its APPartman-managed public folders.
+     * Android clears private files, WebView data, preferences and the installation ID itself.
+     * A successful clear terminates this process; no cloud account/building operation occurs.
+     */
+    @JavascriptInterface fun resetApplication(id: String, scopesJson: String) {
+        io.execute {
+            run(id) {
+                val manager = activity.getSystemService(android.app.ActivityManager::class.java)
+                    ?: error("Android sıfırlama hizmeti bulunamadı.")
+                storage.clearManagedPublicFoldersForReset(installationId, JSONArray(scopesJson))
+                check(manager.clearApplicationUserData()) { "Android yerel uygulama verilerini sıfırlayamadı." }
+                true
+            }
+        }
+    }
+
+    private val deletionPrefs = activity.getSharedPreferences("appartman_account_deletion_v1", Context.MODE_PRIVATE)
+
+    @JavascriptInterface fun prepareAccountDeletion(id: String, accessToken: String, receipt: String, scopesJson: String) {
+        io.execute { run(id) {
+            require(receipt.matches(Regex("^[0-9a-f]{64}$")))
+            val user = sessionVerifier.deletionIdentity(accessToken)
+            val existing = deletionPrefs.getString("receipt", null)
+            check(existing == null || existing == receipt) { "Önce devam eden hesap silme işlemini tamamlayın." }
+            val scopes = JSONArray(scopesJson)
+            require(scopes.length() <= 5000)
+            storage.preflightAccountDeletion()
+            check(deletionPrefs.edit().putString("receipt", receipt).putString("user", user)
+                .putString("scopes", scopes.toString())
+                .putString("promoted", JSONArray(workspaceManager.promotedAccountSources(user).map { it.second }).toString()).commit())
+            clearShareCacheBestEffort()
+            workspaceManager.lockWorkspace()
+            sessionVerifier.forgetLocalSession()
+            JSONObject().put("user_id", user)
+        } }
+    }
+
+    @JavascriptInterface fun pendingAccountDeletion(id: String) = run(id) {
+        JSONObject().put("receipt", deletionPrefs.getString("receipt", null) ?: JSONObject.NULL)
+            .put("user_id", deletionPrefs.getString("user", null) ?: JSONObject.NULL)
+    }
+
+    @JavascriptInterface fun finishAccountDeletion(id: String, receipt: String) {
+        io.execute { run(id) {
+            check(deletionPrefs.getString("receipt", null) == receipt) { "Yerel silme kaydı eşleşmedi." }
+            val user = checkNotNull(deletionPrefs.getString("user", null))
+            val status = sessionVerifier.deletionStatus(receipt)
+            check(status.optString("phase") == "complete" && status.optString("user_id") == user) { "Bulut silme işlemi henüz tamamlanmadı." }
+            val uuid = Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
+            require(uuid.matches(user))
+            val deleted = status.getJSONArray("deleted_buildings")
+            val ids = (0 until deleted.length()).map { deleted.getString(it) }.toSet()
+            require(ids.all { uuid.matches(it) })
+            val scopes = JSONArray(deletionPrefs.getString("scopes", "[]"))
+            val localIds = (0 until scopes.length()).map { scopes.getJSONObject(it) }
+                .filter { it.optString("userId") == user }.map { it.optString("buildingId") }.filter { uuid.matches(it) }.toSet()
+            storage.clearPublicAccountFiles(user, ids)
+            workspaceManager.deleteAccountWorkspaces(user, ids + localIds)
+            sessionVerifier.forgetLocalSession()
+            // Retain the receipt until WebView has finished its separate localStorage purge.
+            check(deletionPrefs.edit().putBoolean("native_done", true).commit())
+            status.put("promoted_local_nos", JSONArray(deletionPrefs.getString("promoted", "[]")))
+        } }
+    }
+
+    @JavascriptInterface fun acknowledgeAccountDeletion(id: String, receipt: String) = run(id) {
+        check(deletionPrefs.getString("receipt", null) == receipt && deletionPrefs.getBoolean("native_done", false))
+        check(deletionPrefs.edit().clear().commit())
+        true
+    }
+
     /** A stale share-cache cleanup failure must never block an account/guest switch. */
     private fun clearShareCacheBestEffort() {
         if (!workspaceManager.hasActiveWorkspace()) return

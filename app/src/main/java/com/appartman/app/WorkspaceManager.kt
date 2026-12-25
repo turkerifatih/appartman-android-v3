@@ -165,6 +165,65 @@ class WorkspaceManager(context: Context) {
             ?: error("Önce yapı bilgilerini kaydedin.")
     }
 
+    /** Only the native guest-directory bindings recorded on this installation. */
+    internal fun knownGuestDirectoryIds(): Set<String> =
+        migrationPrefs.all.entries.asSequence()
+            .filter { it.key.startsWith("directory_") }
+            .mapNotNull { it.value as? String }
+            .filter { UUID_REGEX.matches(it) }.toSet()
+
+    /** Derived only from native ownership bindings. Never touch another guest or account. */
+    internal fun promotedAccountSources(user: String): List<Triple<String, String, String>> {
+        requireUuid(user, "Kullanıcı")
+        return migrationPrefs.all.entries.mapNotNull { (key, value) ->
+            if (!key.startsWith("claimed_") || !(value as? String).orEmpty().startsWith("account:$user:")) return@mapNotNull null
+            val no = key.removePrefix("claimed_")
+            requireLocalBuildingNo(no)
+            val installation = checkNotNull(migrationPrefs.getString("source_$no", null))
+            require(installation.matches(Regex("[A-Za-z0-9_-]{8,100}")))
+            Triple(installation, no, migrationPrefs.getString("file_$no", "").orEmpty())
+        }
+    }
+
+    @Synchronized
+    internal fun deleteAccountWorkspaces(user: String, buildingIds: Set<String>) {
+        requireUuid(user, "Kullanıcı")
+        buildingIds.forEach { requireUuid(it, "Yapı") }
+        lockWorkspace()
+        val accountRoot = File(root, "users/${digest(user)}")
+        val promoted = promotedAccountSources(user)
+        val numbers = accountRoot.walkTopDown().filter { it.isDirectory && it.name.matches(Regex("YAPI-[0-9]{4,8}")) }.map { it.name }.toSet() + promoted.map { it.second }
+        numbers.forEach { no ->
+            val share = File(appContext.cacheDir, "shared_v1/$no")
+            if (share.exists()) check(share.deleteRecursively()) { "Hesaba ait paylaşım önbelleği temizlenemedi." }
+        }
+        val keys = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        val edit = migrationPrefs.edit()
+        buildingIds.forEach { bid ->
+            keys.deleteEntry("appartman_ws_${digest("account:$user:$bid")}")
+            edit.remove("linked_account:$user:$bid")
+        }
+        if (accountRoot.exists()) check(accountRoot.deleteRecursively()) { "Hesabın cihaz dosyaları silinemedi." }
+        promoted.forEach { (installation, no, _) ->
+            val guestRoot = File(root, "guest/${digest(installation)}")
+            val dir = File(guestRoot, no)
+            if (dir.exists()) check(dir.deleteRecursively()) { "Hesaba aktarılan cihaz dosyaları silinemedi." }
+            // Pre-Yapı No recovery copies are confined to the original guest
+            // namespace; never delete other YAPI folders or the shared guest key.
+            if (no == "YAPI-0001") guestRoot.listFiles()?.filter { !it.name.matches(Regex("YAPI-[0-9]{4,8}")) }?.forEach {
+                check(it.deleteRecursively()) { "Eski hesap kopyası silinemedi." }
+            }
+            edit.remove("claimed_$no").remove("pending_$no").remove("source_$no").remove("file_$no")
+            val directoryKey = "directory_" + digest("guest:$installation")
+            if (migrationPrefs.getString(directoryKey, null) == migrationPrefs.getString("file_$no", null)) edit.remove(directoryKey)
+        }
+        migrationPrefs.all.forEach { (key,value) ->
+            if ((key.startsWith("pending_") || key.startsWith("linked_")) &&
+                ((value as? String).orEmpty().startsWith("account:$user:") || key.startsWith("linked_account:$user:"))) edit.remove(key)
+        }
+        check(edit.commit()) { "Hesap çalışma alanı kaydı temizlenemedi." }
+    }
+
     internal fun matchesPromotedFile(identity: WorkspaceIdentity.Account, fileId: String): Boolean =
         fileId.isNotBlank() && storageIdentity(identity) is WorkspaceIdentity.Guest &&
             migrationPrefs.getString("file_${identity.localBuildingNo}", null) == fileId

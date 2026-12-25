@@ -48,6 +48,9 @@ class BackupManager(
         val id = workspaces.publicDirectory(active)
         val base = root()
         val localRoot = ensureDirectory(base, id)
+        // Record only exact APPartman roots touched by this app, for a later explicit reset.
+        val managed = prefs.getStringSet("managed_uuid_dirs", emptySet()).orEmpty().toMutableSet()
+        if (managed.add(id)) check(prefs.edit().putStringSet("managed_uuid_dirs", managed).commit())
         val identity = workspaces.storageIdentity(active)
         val migrationKey = "by_uuid_" + digest(localRoot.uri.toString() + "|" + identity)
         if (!prefs.getBoolean(migrationKey, false)) {
@@ -96,6 +99,93 @@ class BackupManager(
                     throw failure
                 }
             }
+        }
+    }
+
+    /**
+     * Explicit full-device reset, not logout and not account deletion.
+     * Only versioned, app-managed UUID/hash workspace folders under the selected SAF root
+     * are cleaned. Never delete the chosen root, unscoped 3.2.x folders, or foreign files.
+     * Old account/guest workspace copies must also be cleaned or migration would restore them.
+     */
+    @Synchronized
+    fun clearManagedPublicFoldersForReset(installationId: String, scopes: org.json.JSONArray) {
+        if (treeUri() == null) return // No public folder was ever selected.
+        check(hasTreeUri()) { "Kayıtlı APPartman klasörünün erişim izni yok. Önce aynı klasöre yeniden izin verin." }
+        val base = root()
+        val uuid = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+        val local = Regex("^YAPI-[0-9]{4,8}$")
+        val allowed = setOf("Veriler", "Makbuzlar", "Belgeler", "Kararlar", "Dökümler", "Yedekler", "Loglar")
+        val ids = (prefs.getStringSet("managed_uuid_dirs", emptySet()).orEmpty() + workspaces.knownGuestDirectoryIds()).filter { uuid.matches(it) }.toMutableSet()
+        val paths = mutableListOf<DocumentFile>()
+        fun include(dir: DocumentFile?) {
+            if (dir?.isDirectory == true && paths.none { it.uri == dir.uri }) paths.add(dir)
+        }
+        require(scopes.length() <= 5000) { "Yerel yapı listesi doğrulanamadı." }
+        repeat(scopes.length()) { i ->
+            val entry = scopes.getJSONObject(i)
+            val uid = entry.optString("userId")
+            val bid = entry.optString("buildingId")
+            val no = entry.optString("localNo")
+            require(local.matches(no) && (bid.isBlank() || uuid.matches(bid)) && (uid.isBlank() || (uuid.matches(uid) && bid.isNotBlank())))
+            if (bid.isNotBlank()) ids.add(bid)
+            if (uid.isBlank()) {
+                val old = base.findFile("Misafir")?.findFile(digest(installationId))
+                include(old?.findFile(no))
+                if (no == "YAPI-0001") include(old)
+            } else {
+                val hash = digest(uid)
+                val old = base.findFile("Hesaplar")?.findFile(hash)
+                include(base.findFile(hash)?.findFile(no))
+                include(old?.findFile(no))
+                include(old?.findFile(digest(bid)))
+            }
+        }
+        ids.forEach { include(base.findFile(it)) }
+        // Delete exactly APPartman folders under these known scopes, not the selected root
+        // or other, unrecognized files. Repeated attempts after partial failure are safe.
+        paths.forEach { dir ->
+            dir.listFiles().filter { it.isDirectory && it.name.orEmpty() in allowed }.forEach { folder ->
+                check(folder.delete()) { "${folder.name} klasörü temizlenemedi. Bulut verileri korunuyor." }
+            }
+        }
+    }
+
+    internal fun preflightAccountDeletion() {
+        if (treeUri() != null) {
+            check(hasTreeUri()) { "APPartman klasörüne yeniden erişim izni verin." }
+            check(root().isDirectory) { "APPartman klasörüne erişilemiyor." }
+        }
+    }
+
+    /** Building UUID folders can be shared with a new owner after transfer.
+     * Only server-confirmed deleted UUIDs and this account's legacy scopes are removed. */
+    internal fun clearPublicAccountFiles(user: String, deleted: Set<String>) {
+        preflightAccountDeletion()
+        if (treeUri() == null) return
+        val base = root()
+        val allowed = setOf("Veriler", "Makbuzlar", "Belgeler", "Kararlar", "Dökümler", "Yedekler", "Loglar")
+        fun clean(dir: DocumentFile?) {
+            if (dir?.isDirectory != true) return
+            dir.listFiles().forEach { child ->
+                if (child.isDirectory && child.name.orEmpty() in allowed) {
+                    check(child.delete()) { "${child.name} klasörü temizlenemedi." }
+                } else if (child.isDirectory && child.name.orEmpty().matches(Regex("YAPI-[0-9]{4,8}|[0-9a-f]{64}"))) clean(child)
+            }
+        }
+        val hash = digest(user)
+        clean(base.findFile("Hesaplar")?.findFile(hash))
+        clean(base.findFile(hash))
+        deleted.forEach { clean(base.findFile(it)) }
+        workspaces.promotedAccountSources(user).forEach { (installation,no,fileId) ->
+            val guest = base.findFile("Misafir")?.findFile(digest(installation))
+            clean(guest?.findFile(no))
+            if (no == "YAPI-0001") guest?.listFiles()?.filter { it.isDirectory && it.name.orEmpty() in allowed }?.forEach {
+                check(it.delete()) { "Eski misafir verisi temizlenemedi." }
+            }
+            // fileId can differ from the cloud UUID for a promoted guest. This
+            // historical UUID is private to the native promotion binding.
+            if (fileId.matches(Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"))) clean(base.findFile(fileId))
         }
     }
 
